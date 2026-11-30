@@ -43,6 +43,17 @@ struct OnboardingFlow: View {
                 }
         }
         .tint(Palette.bgAccent)
+        // On the whole flow, so both Welcome and Create account can open it.
+        .sheet(isPresented: $signingIn) {
+            // Signed in, but no wedding on this account yet: set one up.
+            SignInSheet {
+                draft.role = .couple
+                path = [.role, .wedding]
+            } onCreateAccount: {
+                draft.role = .couple
+                path = [.role, .account]
+            }
+        }
     }
 
     // MARK: O1 · Welcome
@@ -83,16 +94,6 @@ struct OnboardingFlow: View {
             }
             Button("Try the demo") { confirmDemo = true }
                 .buttonStyle(.tertiary)
-        }
-        .sheet(isPresented: $signingIn) {
-            // Signed in, but no wedding on this account yet: set one up.
-            SignInSheet {
-                draft.role = .couple
-                path = [.role, .wedding]
-            } onCreateAccount: {
-                draft.role = .couple
-                path = [.role, .account]
-            }
         }
         .toolbar(.hidden, for: .navigationBar)
         .confirmationDialog("Set up a new wedding?", isPresented: $confirmStartOver, titleVisibility: .visible) {

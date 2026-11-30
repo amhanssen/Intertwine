@@ -230,8 +230,9 @@ struct WeddingDetailsView: View {
                     .frame(height: 180)
                     .clipShape(RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
             }
+            let pickLabel = store.wedding.photo == nil ? "Choose a photo" : "Change photo"
             PhotosPicker(selection: $picked, matching: .images) {
-                Text(store.wedding.photo == nil ? "Choose a photo" : "Change photo")
+                Text(pickLabel)
             }
             .buttonStyle(.secondary)
             if store.wedding.photo != nil {
