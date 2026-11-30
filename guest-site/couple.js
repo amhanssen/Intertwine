@@ -5,88 +5,23 @@
 // function that returns HTML; the address after "#" picks the page.
 
 import { data, state, inviteLink, SignedOut } from "./couple-data.js?v=18";
+import {
+  toDate, dayShort, dayLong, when as sharedWhen, noun, count, money, esc, daysUntil, icon, icons, header, back, row, giftRow,
+  photoParts, couplePhoto, eventPhoto, eventCard as sharedEventCard, nextEventCard, eventCover, eventHeader,
+  wherePanel, wearPanel, boardButton,
+} from "./shared.js?v=1";
 
 const main = document.querySelector("main");
 
-// ---------- Formatting (matches Format.swift in the app) ----------
-
-const toDate = (day, time = "12:00") => new Date(`${day}T${time.slice(0, 5)}:00`);
-const fmt = (day, options) => new Intl.DateTimeFormat("en-US", options).format(toDate(day));
-const dayShort = (day) => fmt(day, { weekday: "short", month: "short", day: "numeric" });
-const dayLong = (day) => fmt(day, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
 const stamp = (iso) => new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(new Date(iso));
 
-function clock(t) {
-  const [h, m] = t.split(":").map(Number);
-  return `${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""} ${h < 12 ? "AM" : "PM"}`;
-}
-
-/** "Sat, Nov 14 · 7 PM – 10 PM", or what's known so far. */
-function when(e) {
-  if (!e.day) return "Date to be set";
-  if (!e.start_time) return dayShort(e.day);
-  return `${dayShort(e.day)} · ${clock(e.start_time)}${e.end_time ? ` – ${clock(e.end_time)}` : ""}`;
-}
-
-const noun = (count, one, many = `${one}s`) => (count === 1 ? one : many);
-const count = (n, one, many) => `${n} ${noun(n, one, many)}`;
-const money = (n) => `$${Number(n).toLocaleString("en-US")}`;
-
-/** Escapes typed text before it goes into the page. */
-const esc = (text) =>
-  String(text ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-
-const daysUntil = (day) => {
-  const today = new Date();
-  today.setHours(12, 0, 0, 0);
-  return Math.round((toDate(day) - today) / 86_400_000);
-};
-
-// ---------- Icons ----------
-
-const icon = (path, size = 24) =>
-  `<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
-
-const icons = {
-  calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
-  gift: '<rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12"/><path d="M12 8C10.5 4.5 7 4.5 7 6.5S10 8 12 8c2 0 5 .5 5-1.5S13.5 4.5 12 8Z"/>',
-  fund: '<rect x="3" y="6.5" width="18" height="11" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 9.5v5M17.5 9.5v5"/>',
-  chat: '<path d="M4 5.5h16v10H9l-4 3.5v-3.5H4z"/>',
-  person: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.7-3.8 3.4-6 7-6s6.3 2.2 7 6"/>',
-  chevron: '<path d="m9 6 6 6-6 6"/>',
-  back: '<path d="m15 6-6 6 6 6"/>',
-  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
-  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
-  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
-  rings: '<circle cx="9" cy="13" r="5"/><circle cx="15" cy="13" r="5"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  close: '<path d="M6 6l12 12M18 6 6 18"/>',
-  camera: '<path d="M4 8h3l1.5-2.5h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
-  checklist: '<rect x="5" y="4.5" width="14" height="16" rx="2.5"/><path d="M9 3h6v3H9z"/><path d="m9 13 2 2 4-4.5"/>',
-  phone: '<path d="M5 4.5h3.5l1.5 4-2 1.5a11 11 0 0 0 6 6l1.5-2 4 1.5V19a1.5 1.5 0 0 1-1.5 1.5A15.5 15.5 0 0 1 3.5 6 1.5 1.5 0 0 1 5 4.5Z"/>',
-  mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4 7 8 6 8-6"/>',
-  text: '<path d="M4 5.5h16v10H9l-4 3.5v-3.5H4z"/><path d="M8 10.5h8"/>',
-  sparkle: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>',
-};
-
-const chevron = `<span class="chevron">${icon(icons.chevron, 18)}</span>`;
-
-function row({ href, title, subtitle, iconPath, trailing = chevron }) {
-  return `
-    <a class="row" href="${href}">
-      ${iconPath ? icon(iconPath) : ""}
-      <span class="text"><span class="headline">${title}</span>${subtitle ? `<span class="subheadline secondary">${subtitle}</span>` : ""}</span>
-      ${trailing}
-    </a>`;
-}
-
-const back = (href, label) => `<a class="back" href="${href}">${icon(icons.back, 20)}${label}</a>`;
-
-const header = (title, subtitle, action = "") => `
-  <header class="screen-header">
-    <div class="stack"><h1 class="large-title">${title}</h1>${subtitle ? `<p class="subheadline secondary">${subtitle}</p>` : ""}</div>
-    ${action}
-  </header>`;
+/** A row from the database, with the names the shared pieces use (the same ones guests get). */
+const asEvent = (e) => ({
+  id: e.id, name: e.name, welcomeMessage: e.welcome_message, day: e.day,
+  start: e.start_time?.slice(0, 5), end: e.end_time?.slice(0, 5), venue: e.venue, directions: e.directions,
+  dressCode: e.dress_code, dressGuidance: e.dress_guidance, photo: e.photo_url, moodPhotos: e.mood_photos, moodLink: e.mood_link,
+});
+const when = (e) => sharedWhen(asEvent(e));
 
 const statusBadge = (e) => e.status === "published"
   ? '<span class="badge attending">Published</span>'
@@ -130,14 +65,6 @@ function suggestionsHTML() {
 
 const dressCodes = ["Casual", "Smart casual", "Garden party", "Cocktail attire", "Formal",
   "Black tie optional", "Black tie"];
-// Sample photos for events that don't have their own yet (same as the app).
-const samplePhotos = {
-  "Engagement Party": "EventEngagementParty", "Bridal Shower": "EventBridalShower",
-  "Rehearsal Dinner": "EventRehearsalDinner", "Welcome Party": "EventWelcomeParty",
-  "Ceremony & Reception": "EventWeddingDay",
-};
-const photoFor = (e) => e.photo_url || (samplePhotos[e.type] ? `images/${samplePhotos[e.type]}.jpg` : null);
-
 const options = (list, selected) =>
   list.map((v) => `<option ${v === selected ? "selected" : ""}>${esc(v)}</option>`).join("");
 
@@ -152,16 +79,6 @@ const field = (id, label, input, helper = "") => `
 const canPickContacts = "contacts" in navigator && "select" in navigator.contacts;
 const isIPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
 const isMac = !isIPhone && /Macintosh/.test(navigator.userAgent);
-
-/**
- * A photo address can end in #pos=X,Y: where to centre the photo (in %) when it's cropped.
- * The couple sets it with "Move photo" on Home. The app ignores the end of the address.
- */
-function photoParts(url) {
-  const [src, hash = ""] = String(url ?? "").split("#");
-  const m = hash.match(/pos=(\d+(?:\.\d+)?),(\d+(?:\.\d+)?)/);
-  return { src, x: m ? Number(m[1]) : 50, y: m ? Number(m[2]) : 30, pos: m ? `${m[1]}% ${m[2]}%` : "50% 30%" };
-}
 
 /** Help under the buttons, written for the device the couple is on. */
 function contactsHelp() {
@@ -463,7 +380,7 @@ function eventFields(form) {
   };
 }
 
-/** The photo to preview: a newly picked one, the event's own, or the sample for its type. */
+/** The photo to preview: a newly picked one, the event's own, or the sample for its name. */
 function previewPhoto(form) {
   const file = form.querySelector("#photo").files[0];
   if (file) {
@@ -474,7 +391,7 @@ function previewPhoto(form) {
     }
     return form.pickedURL;
   }
-  return form.dataset.photo || photoFor({ type: form.querySelector("#type").value });
+  return form.dataset.photo || eventPhoto({ name: form.querySelector("#name").value });
 }
 
 function stepButtons(step, published, complete) {
@@ -491,33 +408,20 @@ function stepButtons(step, published, complete) {
 
 /** Step 4: the event as a guest will see it (same layout as the guest website's event page). */
 function previewHTML(e, photo) {
+  const event = { ...asEvent(e), photo };
   return `
     <p class="panel accent subheadline">This is exactly what guests will see. RSVP is off while you preview.</p>
     <div class="stack-lg guest-preview">
-      ${photo ? `<img class="cover" src="${esc(photo)}" alt="">` : ""}
-      <header class="stack">
-        <h2 class="title1">${esc(e.name)}</h2>
-        <span class="headline secondary">${when(e)}</span>
-        ${e.welcome_message ? `<p>${esc(e.welcome_message)}</p>` : ""}
-      </header>
+      ${eventCover(event)}
+      ${eventHeader(event, { level: 2 })}
       ${e.rsvp_required ? `
         <section class="panel">
           <span class="title3">${e.rsvp_deadline ? `Please reply by ${dayShort(e.rsvp_deadline)}` : "Please reply"}</span>
           <p class="subheadline secondary">You’re invited · RSVP required</p>
           <button class="button primary" type="button" disabled>RSVP</button>
         </section>` : ""}
-      <section class="panel">
-        <h3 class="title3">Where</h3>
-        <p>${esc(e.venue)}</p>
-        ${e.directions ? `<p class="subheadline secondary">${esc(e.directions)}</p>` : ""}
-      </section>
-      <section class="panel">
-        <h3 class="title3">What to wear</h3>
-        <p>${esc(e.dress_code)}</p>
-        ${e.dress_guidance ? `<p class="subheadline secondary">${esc(e.dress_guidance)}</p>` : ""}
-        ${moodGrid(e.mood_photos)}
-        ${boardButton(e.mood_link)}
-      </section>
+      ${wherePanel(event)}
+      ${wearPanel(event)}
     </div>`;
 }
 
@@ -743,13 +647,6 @@ function boardChanged(form) {
   form.querySelector("#board-short").hidden = !isShortPin(value);
 }
 
-/** "See the Pinterest board" for a Pinterest link, otherwise "See more ideas". */
-function boardButton(url) {
-  if (!/^https?:\/\//i.test(url ?? "")) return "";
-  const label = /pinterest\.|pin\.it/i.test(url) ? "See the Pinterest board" : "See more ideas";
-  return `<a class="link-button" href="${esc(url)}" target="_blank" rel="noopener">${label}</a>`;
-}
-
 const moodTiles = (form) => [...form.querySelectorAll(".mood-tile")];
 /** The board in order: saved photo addresses and newly picked files. */
 const moodBoard = (form) => moodTiles(form).map((t) => t.dataset.url ?? moodFiles.get(t.dataset.new));
@@ -757,11 +654,6 @@ const moodPreview = (form) => moodTiles(form).map((t) => t.querySelector("img").
 
 function updateMoodAdd(form) {
   form.querySelector(".mood-add").hidden = moodTiles(form).length >= MOOD_MAX;
-}
-
-/** Mood board photos as guests see them. */
-function moodGrid(urls) {
-  return urls?.length ? `<div class="mood-grid">${urls.map((u) => `<img src="${esc(u)}" alt="" loading="lazy">`).join("")}</div>` : "";
 }
 
 function showStep(form, step) {
@@ -912,13 +804,10 @@ const pages = {
     ];
     const upcoming = published.filter((e) => e.day && daysUntil(e.day) >= 0)[0];
     return `
-      <header class="screen-header">
-        <div class="stack">
-          <p class="subheadline secondary">${dayLong(w.date)}${w.venue ? ` · ${esc(w.venue)}` : ""}</p>
-          <h1 class="large-title">${esc(w.couple_names)}</h1>
-        </div>
-        <a class="avatar" href="#/wedding" aria-label="Wedding details">${w.photo_url ? `<img src="${esc(photo.src)}" style="object-position:${photo.pos}" alt="">` : icon(icons.rings, 22)}</a>
-      </header>
+      ${header(esc(w.couple_names), "", {
+        eyebrow: `${dayLong(w.date)}${w.venue ? ` · ${esc(w.venue)}` : ""}`,
+        action: `<a class="avatar" href="#/wedding" aria-label="Wedding details">${w.photo_url ? `<img src="${esc(photo.src)}" style="object-position:${photo.pos}" alt="">` : icon(icons.rings, 22)}</a>`,
+      })}
       <div class="stats">
         <div class="stat hero" ${w.photo_url ? `style="background-image:url('${esc(photo.src)}');background-position:${photo.pos}" data-x="${photo.x}" data-y="${photo.y}"` : ""}>
           <input id="hero-photo" class="visually-hidden" type="file" accept="image/*">
@@ -929,7 +818,7 @@ const pages = {
         <a class="stat" href="#/guests"><span class="number">${state.guests.length}</span><span class="subheadline secondary">${noun(state.guests.length, "guest")} invited</span></a>
         <a class="stat" href="#/events"><span class="number">${replies}</span><span class="subheadline secondary">${noun(replies, "RSVP")} received</span></a>
       </div>
-      ${upcoming ? `<section class="stack"><h2 class="title3">Your next event</h2>${nextEventCard(upcoming)}</section>` : ""}
+      ${upcoming ? `<section class="stack"><h2 class="title3">Your next event</h2>${nextEventCard(asEvent(upcoming), { note: upcoming.rsvp_required ? rsvpLine(upcoming) : "" })}</section>` : ""}
       <section class="stack">
         <h2 class="title3">Needs your attention</h2>
         ${attention.length ? `<div class="row-group">${attention.join("")}</div>`
@@ -962,7 +851,7 @@ const pages = {
     const e = data.event(id);
     if (!e) return notFound();
     const missing = data.missing(e);
-    const photo = photoFor(e);
+    const event = asEvent(e);
     const guestRows = state.guests.map((g) => {
       const r = data.reply(e.id, g.id);
       const badge = !r ? '<span class="badge reply">Waiting</span>'
@@ -976,13 +865,8 @@ const pages = {
     });
     return `
       ${back("#/events", "Events")}
-      ${photo ? `<img class="cover" src="${esc(photo)}" alt="">` : ""}
-      <header class="stack">
-        <div>${statusBadge(e)}</div>
-        <h1 class="title1">${esc(e.name)}</h1>
-        <span class="headline secondary">${when(e)}</span>
-        ${e.venue ? `<span class="subheadline secondary">${esc(e.venue)}</span>` : ""}
-      </header>
+      ${eventCover(event)}
+      ${eventHeader(event, { badge: statusBadge(e) })}
       ${e.status === "draft"
         ? missing.length
           ? `<p class="panel warning subheadline">Add the ${missing.join(", ")} before guests can see this event.</p>`
@@ -996,13 +880,8 @@ const pages = {
           ${state.guests.length ? `<div class="row-group">${guestRows.join("")}</div>`
             : '<p class="panel subheadline secondary">Add guests to start collecting replies.</p>'}
         </section>` : '<p class="subheadline secondary">Guests don’t need to reply to this event.</p>'}
-      <section class="stack">
-        <h2 class="title3">Dress code</h2>
-        <p>${esc(e.dress_code)}</p>
-        ${e.dress_guidance ? `<p class="subheadline secondary">${esc(e.dress_guidance)}</p>` : ""}
-        ${moodGrid(e.mood_photos)}
-        ${boardButton(e.mood_link)}
-      </section>
+      ${wherePanel(event)}
+      ${wearPanel(event)}
       ${eventPlanning(e)}
       ${e.status === "published" ? '<button class="button tertiary" type="button" data-action="unpublish">Hide from guests (back to draft)</button>' : ""}
       <button class="button tertiary danger" type="button" data-action="delete-event">Delete event</button>`;
@@ -1169,8 +1048,8 @@ const pages = {
       <a class="button primary" href="#/item/new">Add a gift or fund</a>
       ${state.registry.length ? `
         <p class="subheadline secondary">${count(state.registry.length, "gift")} listed · ${taken} bought${raised ? ` · ${money(raised)} in cash funds` : ""}</p>
-        <div class="row-group">${state.registry.map((i) => row({
-          href: `#/item/${i.id}`, title: esc(i.name), iconPath: i.is_fund ? icons.fund : icons.gift,
+        <div class="row-group">${state.registry.map((i) => giftRow({
+          href: `#/item/${i.id}`, name: i.name, fund: i.is_fund,
           subtitle: i.is_fund ? `${money(data.raised(i.id))} of ${money(i.price)}` : `${money(i.price)} · ${itemStatus(i)}`,
         })).join("")}</div>`
         : '<p class="panel subheadline secondary">Add gifts and cash funds. Guests see them on your wedding website and can say “I’ll get this,” so nobody buys the same thing twice.</p>'}`;
@@ -1307,7 +1186,7 @@ const pages = {
     return `
       ${back("#/home", "Home")}
       ${header("Wedding details")}
-      ${w.photo_url ? `<img class="cover couple-photo" src="${esc(photoParts(w.photo_url).src)}" style="object-position:${photoParts(w.photo_url).pos}" alt="Your photo">` : ""}
+      ${couplePhoto(w.photo_url, "Your photo")}
       <form class="stack-lg" id="wedding-form">
         ${field("w-names", "Your names", `<input id="w-names" name="names" value="${esc(w.couple_names)}" required>`)}
         ${field("w-date", "Wedding date", `<input id="w-date" name="date" type="date" value="${esc(w.date)}" required>`)}
@@ -1360,38 +1239,10 @@ function otherStores() {
       </section>`;
 }
 
-/** The large card for the next event on Home: photo on top, then the details. */
-function nextEventCard(e) {
-  const photo = photoFor(e);
-  const days = daysUntil(e.day);
-  return `
-    <a class="card next-event" href="#/event/${e.id}">
-      ${photo ? `<img src="${esc(photo)}" alt="">` : ""}
-      <div class="stack">
-        <span class="footnote secondary">${days === 0 ? "Today" : days === 1 ? "Tomorrow" : `In ${count(days, "day")}`}</span>
-        <span class="title2">${esc(e.name)}</span>
-        <span class="headline secondary">${when(e)}</span>
-        ${e.venue ? `<span class="subheadline secondary">${esc(e.venue)}</span>` : ""}
-        ${e.rsvp_required ? `<span class="subheadline">${rsvpLine(e)}</span>` : ""}
-      </div>
-    </a>`;
-}
-
-function eventCard(e) {
-  const photo = photoFor(e);
-  return `
-    <a class="card event-card" href="#/event/${e.id}">
-      <div class="top">
-        ${photo ? `<img class="thumb" src="${esc(photo)}" alt="" loading="lazy">` : '<span class="thumb" aria-hidden="true"></span>'}
-        <div class="stack" style="gap:2px">
-          <span class="title3">${esc(e.name)}</span>
-          <span class="subheadline secondary">${when(e)}</span>
-          ${e.venue ? `<span class="subheadline secondary">${esc(e.venue)}</span>` : ""}
-        </div>
-      </div>
-      <div class="bottom">${statusBadge(e)}<span class="footnote secondary">${e.status === "published" ? rsvpLine(e) : `${count(data.missing(e).length, "detail")} missing`}</span></div>
-    </a>`;
-}
+const eventCard = (e) => sharedEventCard(asEvent(e), {
+  badge: statusBadge(e),
+  note: e.status === "published" ? rsvpLine(e) : `${count(data.missing(e).length, "detail")} missing`,
+});
 
 function guestReplies(g) {
   const asked = state.events.filter((e) => e.status === "published" && e.rsvp_required);

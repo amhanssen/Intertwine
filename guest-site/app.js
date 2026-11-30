@@ -4,69 +4,16 @@
 // Each page is a function that returns HTML; the address after "#" picks the page.
 
 import { data } from "./data.js";
-
-/** Where to centre the couple photo when it's cropped. The couple sets it on their Home ("#pos=X,Y" at the end of the address). */
-function photoPosition(url) {
-  const m = String(url).match(/#pos=(\d+(?:\.\d+)?),(\d+(?:\.\d+)?)/);
-  return m ? `${m[1]}% ${m[2]}%` : "50% 30%";
-}
+import {
+  toDate, dayShort, dayLong, timeRange, when, money, esc, icon, icons, header, back, row, giftRow,
+  couplePhoto, eventCard as sharedEventCard, nextEventCard, eventCover, eventHeader, directionsLink,
+  wherePanel, wearPanel, moodGrid, boardButton,
+} from "./shared.js?v=1";
 
 const main = document.querySelector("main");
 
-// ---------- Formatting (matches Format.swift in the app) ----------
-
-const toDate = (day, time = "12:00") => new Date(`${day}T${time}:00`);
-
-const fmt = (day, options) => new Intl.DateTimeFormat("en-US", options).format(toDate(day));
-const dayShort = (day) => fmt(day, { weekday: "short", month: "short", day: "numeric" });
-const dayLong = (day) => fmt(day, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
-
-function time(t) {
-  const [h, m] = t.split(":").map(Number);
-  const hour = h % 12 || 12;
-  return m ? `${hour}:${String(m).padStart(2, "0")}` : `${hour}`;
-}
-const meridiem = (t) => (Number(t.split(":")[0]) < 12 ? "AM" : "PM");
-
-/** "6–8 PM", or "11 AM–1 PM" when the halves of the day differ. */
-function timeRange(event) {
-  if (!event.start) return "Time to be announced";
-  if (!event.end) return `${time(event.start)} ${meridiem(event.start)}`;
-  const same = meridiem(event.start) === meridiem(event.end);
-  return same
-    ? `${time(event.start)}–${time(event.end)} ${meridiem(event.end)}`
-    : `${time(event.start)} ${meridiem(event.start)}–${time(event.end)} ${meridiem(event.end)}`;
-}
-const when = (event) => `${dayShort(event.day)} · ${timeRange(event)}`;
-
-/** Escapes text a guest typed before it goes into the page. */
-const esc = (text) =>
-  String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-
 const couple = () => data.wedding().coupleNames;
 const firstName = () => data.guest().name.split(" ")[0];
-
-// ---------- Icons (simple line icons, like SF Symbols in the app) ----------
-
-const icon = (path, size = 24) =>
-  `<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
-
-const icons = {
-  home: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/>',
-  calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
-  hanger: '<path d="M12 7.5a2 2 0 1 1 2-2"/><path d="M12 7.5v1.5L3.5 15.5a1.4 1.4 0 0 0 .9 2.5h15.2a1.4 1.4 0 0 0 .9-2.5L12 9"/>',
-  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.5"/>',
-  gift: '<rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12"/><path d="M12 8C10.5 4.5 7 4.5 7 6.5S10 8 12 8c2 0 5 .5 5-1.5S13.5 4.5 12 8Z"/>',
-  chat: '<path d="M4 5.5h16v10H9l-4 3.5v-3.5H4z"/>',
-  chevron: '<path d="m9 6 6 6-6 6"/>',
-  back: '<path d="m15 6-6 6 6 6"/>',
-  map: '<path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4Z"/><path d="M9 4v14M15 6v14"/>',
-  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
-  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
-  bed: '<path d="M3 18v-9M3 14h18v4M21 14v-2.5a2.5 2.5 0 0 0-2.5-2.5H11v5"/><circle cx="7" cy="11.5" r="1.6"/>',
-};
-
-const chevron = `<span class="chevron">${icon(icons.chevron, 18)}</span>`;
 
 // ---------- Shared pieces (match DesignSystem/Components.swift) ----------
 
@@ -77,49 +24,7 @@ function badgeFor(event) {
   return reply.attending ? '<span class="badge attending">Attending</span>' : '<span class="badge declined">Can’t go</span>';
 }
 
-function eventCard(event, { date = when(event) } = {}) {
-  return `
-    <a class="card event-card" href="#/event/${event.id}">
-      <div class="top">
-        ${thumb(event)}
-        <div class="stack" style="gap:2px">
-          <span class="title3">${esc(event.name)}</span>
-          <span class="subheadline secondary">${date}</span>
-          <span class="subheadline secondary">${esc(event.venue)}</span>
-        </div>
-      </div>
-      <div class="bottom">${badgeFor(event)}<span class="footnote secondary">${esc(event.dressCode)}</span></div>
-    </a>`;
-}
-
-/** The event's photo; without one, a sample photo for its kind of event, or a calendar. */
-function thumb(event) {
-  const kinds = ["Welcome Party", "Rehearsal Dinner", "Engagement Party", "Bridal Shower", "Wedding Day", "Ceremony", "Reception"];
-  const kind = kinds.find((k) => event.name?.toLowerCase().includes(k.toLowerCase()));
-  const sample = { Ceremony: "WeddingDay", Reception: "WeddingDay" }[kind] ?? kind?.replaceAll(" ", "");
-  const src = event.photo || (sample && `images/Event${sample}.jpg`);
-  return src ? `<img class="thumb" src="${esc(src)}" alt="" loading="lazy">`
-    : `<span class="thumb" aria-hidden="true">${icon(icons.calendar, 24)}</span>`;
-}
-
-function row({ href, title, subtitle, iconPath }) {
-  return `
-    <a class="row" href="${href}">
-      ${iconPath ? icon(iconPath) : ""}
-      <span class="text"><span class="headline">${title}</span>${subtitle ? `<span class="subheadline secondary">${subtitle}</span>` : ""}</span>
-      ${chevron}
-    </a>`;
-}
-
-const back = (href, label) => `<a class="back" href="${href}">${icon(icons.back, 20)}${label}</a>`;
-
-const isApple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
-/** Opens the place in Apple Maps on Apple devices and Google Maps everywhere else. */
-const mapsLink = (place) => isApple
-  ? `https://maps.apple.com/?q=${encodeURIComponent(place)}`
-  : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`;
-
-const money = (n) => `$${Number(n).toLocaleString("en-US")}`;
+const eventCard = (event, options) => sharedEventCard(event, { badge: badgeFor(event), note: esc(event.dressCode), ...options });
 
 /** "Add to calendar" for an event: a calendar file (Apple, Outlook) and a Google Calendar link. */
 function calendarButtons(event) {
@@ -168,7 +73,7 @@ function rsvpAll() {
         return `
         <fieldset class="panel rsvp-event" data-event="${e.id}">
           <legend class="visually-hidden">${esc(e.name)}</legend>
-          <div class="stack" style="gap:2px">
+          <div class="stack tight">
             <span class="title3">${esc(e.name)}</span>
             <span class="subheadline secondary">${when(e)}${e.venue ? ` · ${esc(e.venue)}` : ""}</span>
             ${!r && e.rsvpDeadline ? `<span class="footnote secondary">Reply by ${dayShort(e.rsvpDeadline)}</span>` : ""}
@@ -213,16 +118,6 @@ function sentAll() {
 
 // ---------- Pages ----------
 
-/** The couple's mood board for an event: square photos, three across. Each opens full size when `links` is true. */
-function moodBoard(event, links) {
-  const photos = event.moodPhotos ?? [];
-  if (!photos.length) return "";
-  const img = (url) => `<img src="${esc(url)}" alt="" loading="lazy">`;
-  return `<div class="mood-grid">${photos.map((url) => links
-    ? `<a href="${esc(url)}" target="_blank" rel="noopener" aria-label="Open mood board photo">${img(url)}</a>`
-    : img(url)).join("")}</div>`;
-}
-
 /** A full Pinterest board address (pinterest.com/name/board), which can show a preview.
  *  Short pin.it links can't, so those only get the button. */
 const pinterestBoard = (url) => /^https:\/\/([a-z]+\.)?pinterest\.[a-z.]+\/[^/?#]+\/[^/?#]+/i.test(url ?? "");
@@ -248,14 +143,6 @@ function showPinterest() {
   pinterestScript.then(() => window.buildPinterest?.(), () => { pinterestScript = null; });
 }
 
-/** A button to the couple's Pinterest board (or other page of ideas) for an event. */
-function boardButton(event) {
-  const url = event.moodLink ?? "";
-  if (!/^https?:\/\//i.test(url)) return "";
-  const label = /pinterest\.|pin\.it/i.test(url) ? "See the Pinterest board" : "See more ideas";
-  return `<a class="link-button" href="${esc(url)}" target="_blank" rel="noopener">${label}</a>`;
-}
-
 const pages = {
   // GH1 · Home
   home() {
@@ -265,13 +152,8 @@ const pages = {
     const many = rsvpEvents().length > 1;
     const w = data.wedding();
     return `
-      <header class="screen-header">
-        <div class="stack">
-          <span class="footnote secondary">${esc(couple())} · ${dayLong(w.date)}</span>
-          <h1 class="large-title">Welcome, ${esc(firstName())}</h1>
-        </div>
-      </header>
-      ${w.photo ? `<img class="cover couple-photo" src="${esc(w.photo.split("#")[0])}" style="object-position:${photoPosition(w.photo)}" alt="${esc(couple())}">` : ""}
+      ${header(`Welcome, ${esc(firstName())}`, "", { eyebrow: `${dayLong(w.date)} · ${esc(couple())}` })}
+      ${couplePhoto(w.photo, couple())}
 
       ${due ? `
         <section class="panel accent" aria-label="RSVP needed">
@@ -283,7 +165,7 @@ const pages = {
       ${next ? `
         <section class="stack">
           <h2 class="title3">Your next event</h2>
-          ${eventCard(next)}
+          ${nextEventCard(next, { note: badgeFor(next) })}
         </section>` : ""}
 
       ${data.updates().length ? `
@@ -311,7 +193,7 @@ const pages = {
       <section class="panel">
         <h2 class="title3">Getting there</h2>
         ${w.parkingInfo ? `<p class="subheadline secondary">${esc(w.parkingInfo)}</p>` : ""}
-        ${w.venue ? `<a class="link-button" href="${mapsLink(w.venue)}" target="_blank" rel="noopener">Get directions</a>` : ""}
+        ${directionsLink(w.venue)}
       </section>` : ""}
 
       <div class="row-group">
@@ -325,10 +207,7 @@ const pages = {
     const byDay = new Map();
     for (const e of data.events()) byDay.set(e.day, [...(byDay.get(e.day) ?? []), e]);
     return `
-      <header class="stack">
-        <h1 class="large-title">Schedule</h1>
-        <p class="subheadline secondary">Every event you’re invited to, in order.</p>
-      </header>
+      ${header("Schedule", "Every event you’re invited to, in order.")}
       ${rsvpEvents().length > 1 ? `<a class="button ${needsReply().length ? "primary" : "secondary"}" href="#/rsvp">${needsReply().length ? "RSVP to all events" : "Change your RSVPs"}</a>` : ""}
       ${[...byDay].map(([day, events]) => `
         <section class="stack">
@@ -344,12 +223,8 @@ const pages = {
     const reply = data.rsvp(id);
     return `
       ${back("#/schedule", "Schedule")}
-      ${event.photo ? `<img class="cover" src="${esc(event.photo)}" alt="">` : ""}
-      <header class="stack">
-        <h1 class="title1">${esc(event.name)}</h1>
-        <span class="headline secondary">${when(event)}</span>
-        ${event.welcomeMessage ? `<p>${esc(event.welcomeMessage)}</p>` : ""}
-      </header>
+      ${eventCover(event)}
+      ${eventHeader(event)}
 
       ${event.rsvpRequired ? (reply ? `
         <section class="panel">
@@ -364,23 +239,11 @@ const pages = {
           <a class="button primary" href="#/rsvp/${id}">RSVP</a>
         </section>`) : ""}
 
-      <section class="panel">
-        <h2 class="title3">Where</h2>
-        <p>${esc(event.venue)}</p>
-        ${event.directions ? `<p class="subheadline secondary">${esc(event.directions)}</p>` : ""}
-        ${event.venue ? `<a class="link-button" href="${mapsLink(event.venue)}" target="_blank" rel="noopener">Get directions</a>` : ""}
-      </section>
+      ${wherePanel(event)}
 
       ${reply?.attending || !event.rsvpRequired ? calendarButtons(event) : ""}
 
-      <section class="panel">
-        <h2 class="title3">What to wear</h2>
-        <p>${esc(event.dressCode)}</p>
-        ${event.dressGuidance ? `<p class="subheadline secondary">${esc(event.dressGuidance)}</p>` : ""}
-        ${moodBoard(event, true)}
-        ${boardPreview(event)}
-        ${boardButton(event)}
-      </section>
+      ${wearPanel(event, { extra: boardPreview(event) })}
 
       <div class="row-group">
         ${row({ href: `#/ask/${id}`, title: "Have a question?", subtitle: `Ask ${esc(couple())}`, iconPath: icons.chat })}
@@ -397,7 +260,7 @@ const pages = {
     const attending = reply ? reply.attending : true;
     const counts = Array.from({ length: guest.partySize }, (_, i) => i + 1);
     return `
-      ${back(`#/event/${id}`, event.name)}
+      ${back(`#/event/${id}`, esc(event.name))}
       <header class="stack">
         <h1 class="title1">Will you be at the ${esc(event.name)}?</h1>
         <p class="subheadline secondary">${when(event)} · ${esc(event.venue)}</p>
@@ -448,19 +311,16 @@ const pages = {
   // GW1 · Dress codes (the mood board photos tap through to the event)
   wear() {
     return `
-      <header class="stack">
-        <h1 class="large-title">What to Wear</h1>
-        <p class="subheadline secondary">Dress codes for every event you’re invited to</p>
-      </header>
+      ${header("What to Wear", "Dress codes for every event you’re invited to")}
       ${data.events().map((e) => `
         <div class="stack">
         <a class="panel" href="#/event/${e.id}" style="text-decoration:none">
           <span class="footnote secondary">${dayLong(e.day)} · ${esc(e.name)}</span>
           <span class="title3">${esc(e.dressCode)}</span>
           ${e.dressGuidance ? `<span class="subheadline secondary">${esc(e.dressGuidance)}</span>` : ""}
-          ${moodBoard(e, false)}
+          ${moodGrid(e.moodPhotos)}
         </a>
-        ${boardButton(e)}
+        ${boardButton(e.moodLink)}
         </div>`).join("")}`;
   },
 
@@ -472,27 +332,20 @@ const pages = {
     const items = data.registry().filter((i) => (tab === "funds" ? i.fund : !i.fund));
     const links = data.registryLinks();
     return `
-      <header class="stack">
-        <h1 class="large-title">Registry</h1>
-        <p class="subheadline secondary">Gifts for ${esc(couple())}</p>
-      </header>
+      ${header(`Registry`, `Gifts for ${esc(couple())}`)}
       <nav class="segmented" aria-label="Registry sections">
         <label><input type="radio" name="tab" value="gifts" ${tab === "gifts" ? "checked" : ""} data-href="#/registry"><span>Gifts</span></label>
         <label><input type="radio" name="tab" value="funds" ${tab === "funds" ? "checked" : ""} data-href="#/registry/funds"><span>Cash funds</span></label>
       </nav>
       <div class="row-group">
-        ${items.length ? items.map((i) => row({ href: `#/gift/${i.id}`, title: esc(i.name), subtitle: giftStatus(i) })).join("")
+        ${items.length ? items.map((i) => giftRow({ href: `#/gift/${i.id}`, name: i.name, fund: i.fund, subtitle: giftStatus(i) })).join("")
           : `<div class="row"><span class="text subheadline secondary">${tab === "funds" ? "No cash funds yet." : "No gifts here yet."}</span></div>`}
       </div>
       ${links.length ? `
         <section class="stack">
           <h2 class="title3">Also on</h2>
           <div class="row-group">
-            ${links.map((l) => `
-              <a class="row" href="${esc(safeLink(l.url))}" target="_blank" rel="noopener">
-                <span class="text"><span class="headline">${esc(l.name)}</span><span class="subheadline secondary">Opens the store’s website</span></span>
-                ${chevron}
-              </a>`).join("")}
+            ${links.map((l) => row({ href: esc(safeLink(l.url)), title: esc(l.name), subtitle: "Opens the store’s website", iconPath: icons.link, newTab: true })).join("")}
           </div>
         </section>` : ""}`;
   },
@@ -502,7 +355,7 @@ const pages = {
     const item = data.registry().find((i) => i.id === id);
     if (!item) return notFound();
     const backTo = back(item.fund ? "#/registry/funds" : "#/registry", "Registry");
-    const header = `
+    const giftHeader = `
       <header class="stack">
         <h1 class="title1">${esc(item.name)}</h1>
         <span class="headline secondary">${item.fund ? `${money(item.raised)} of ${money(item.price)}` : money(item.price)}</span>
@@ -515,7 +368,7 @@ const pages = {
       const choices = [25, 50, 100, 250];
       return `
         ${backTo}
-        ${header}
+        ${giftHeader}
         <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="${pct}% of the goal"><span style="width:${pct}%"></span></div>
         ${item.mine ? `
           <section class="panel accent">
@@ -547,7 +400,7 @@ const pages = {
     if (item.mine) {
       return `
         ${backTo}
-        ${header}
+        ${giftHeader}
         <section class="panel accent">
           <span class="title3">You’re getting this</span>
           <p class="subheadline">${esc(couple())} can see that it’s taken, so nobody else buys it.</p>
@@ -558,13 +411,13 @@ const pages = {
     if (item.taken) {
       return `
         ${backTo}
-        ${header}
+        ${giftHeader}
         <section class="panel"><span class="badge info" style="align-self:flex-start">Already bought</span>
           <p class="subheadline secondary">Someone already got this one. <a href="#/registry">See what’s still available</a>.</p></section>`;
     }
     return `
       ${backTo}
-      ${header}
+      ${giftHeader}
       ${store}
       <form class="stack-lg" id="give-form" data-item="${item.id}">
         <div class="field">
@@ -580,7 +433,7 @@ const pages = {
   ask(eventId) {
     const mine = data.questions();
     return `
-      ${back(eventId ? `#/event/${eventId}` : "#/home", eventId ? data.event(eventId)?.name ?? "Back" : "Home")}
+      ${back(eventId ? `#/event/${eventId}` : "#/home", eventId ? esc(data.event(eventId)?.name ?? "Back") : "Home")}
       <header class="stack">
         <h1 class="title1">Ask ${esc(couple())}</h1>
         <p class="subheadline secondary">They’ll answer here, so you don’t have to text them.</p>

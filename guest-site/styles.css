@@ -26,38 +26,13 @@
 
   --space-xxs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px;
   --space-lg: 20px; --space-xl: 24px; --space-2xl: 32px; --space-3xl: 40px;
+  --couple-photo-height: 240px;
   --radius-sm: 8px; --radius-md: 12px; --radius-lg: 16px; --radius-xl: 24px;
 
   --font-heading: "elido", "Elido", "Alegreya Sans", ui-sans-serif, system-ui, sans-serif;
   --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
   --tabbar-height: 64px;
-  color-scheme: light dark;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg-canvas: #131A1D;
-    --bg-surface: #202B31;
-    --bg-accent: #A7BAC1;
-    --bg-accent-pressed: #BAC9CF;
-    --bg-accent-subtle: #2C3C45;
-    --bg-disabled: #2C3C45;
-    --bg-success: #1E2D20;
-    --bg-error: #3A1E1E;
-    --bg-warning: #3A2B12;
-    --text-primary: #FDF9F1;
-    --text-secondary: #BAC9CF;
-    --text-tertiary: #8E9EA4;
-    --text-on-accent: #131A1D;
-    --text-disabled: #697A85;
-    --text-success: #A9C4AB;
-    --text-error: #E6A3A3;
-    --text-warning: #E8C48A;
-    --border-subtle: #2C3C45;
-    --border-default: #697A85;
-    --border-focus: #A7BAC1;
-    --icon-inactive: #758287;
-  }
+  color-scheme: light; /* one look for everyone, whatever the device is set to */
 }
 
 * { box-sizing: border-box; }
@@ -101,6 +76,7 @@ main {
 }
 
 .stack { display: flex; flex-direction: column; gap: var(--space-xs); }
+.stack.tight { gap: 2px; }
 .stack-sm { display: flex; flex-direction: column; gap: var(--space-sm); }
 .stack-lg { display: flex; flex-direction: column; gap: var(--space-lg); }
 
@@ -290,7 +266,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
-  display: grid; grid-template-columns: repeat(5, 1fr);
+  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; /* even, however many tabs */
   height: calc(var(--tabbar-height) + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
   background: var(--bg-surface); border-top: 1px solid var(--border-subtle);
@@ -307,7 +283,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 @media (min-width: 820px) {
   .tabbar {
     top: 0; bottom: auto; height: 68px; padding: 0 var(--space-xl);
-    grid-template-columns: 1fr repeat(5, auto); gap: var(--space-xl); align-items: center;
+    grid-template-columns: 1fr; grid-auto-columns: auto; gap: var(--space-xl); align-items: center;
     border-top: 0; border-bottom: 1px solid var(--border-subtle);
   }
   .tabbar a { flex-direction: row; gap: var(--space-xs); font-size: 15px; height: 100%; }
@@ -317,7 +293,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
   main { padding-top: calc(68px + var(--space-2xl)); padding-bottom: var(--space-3xl); }
 }
 
-/* The monogram, drawn in the accent color (slate in light mode, mist blue in dark). */
+/* The monogram, drawn in the accent color (slate). */
 .mono {
   display: block; background: var(--bg-accent);
   -webkit-mask: url(images/monogram.svg) center / contain no-repeat;
@@ -374,8 +350,9 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 
 .button-row { display: flex; flex-direction: column; gap: var(--space-xxs); }
 .button .icon { flex: none; }
-.couple-photo { height: 240px; object-position: center 30%; }
-@media (min-width: 640px) { .couple-photo { height: 340px; } }
+/* The couple photo is the same size on both Home pages. */
+.couple-photo { height: var(--couple-photo-height); object-position: center 30%; }
+@media (min-width: 640px) { :root { --couple-photo-height: 340px; } .couple-photo { height: var(--couple-photo-height); } }
 
 /* ---------- Couple pages (couple.html) ---------- */
 
@@ -397,7 +374,7 @@ a.stat:hover { border-color: var(--border-default); }
   grid-column: 1 / -1; min-height: 140px; justify-content: flex-end;
   background: var(--bg-accent) center / cover; color: var(--text-on-accent); border-color: transparent;
 }
-.stat.hero[style] { min-height: 200px; color: #FFFDFB; border: 0; overflow: hidden; isolation: isolate; }
+.stat.hero[style] { min-height: var(--couple-photo-height); color: #FFFDFB; border: 0; overflow: hidden; isolation: isolate; }
 /* Dark tint over the whole photo, darker at the bottom so the count stays readable. */
 .stat.hero[style]::before {
   content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
