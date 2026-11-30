@@ -328,15 +328,11 @@ struct WhatToWearDetail: View {
                                     .foregroundStyle(Palette.textPrimary)
                             }
                         }
-                        VStack(alignment: .leading, spacing: Space.xs) {
-                            SectionTitle("Outfit ideas from \(store.wedding.coupleNames)")
-                            HStack(spacing: Space.sm) {
-                                outfitIdea("Dress idea")
-                                outfitIdea("Suit idea")
+                        if !(event.moodPhotos ?? []).isEmpty || !(event.moodLink ?? "").isEmpty {
+                            VStack(alignment: .leading, spacing: Space.xs) {
+                                SectionTitle("Outfit ideas from \(store.wedding.coupleNames)")
+                                MoodBoardView(event: event)
                             }
-                            Text("Outfit photos are coming soon.")
-                                .font(Typo.footnote)
-                                .foregroundStyle(Palette.textTertiary)
                         }
                         if store.guestBadge(for: event) == .replyNeeded {
                             Button("RSVP to the \(event.name)") { rsvpEvent = event }
@@ -352,16 +348,6 @@ struct WhatToWearDetail: View {
         .background(Palette.bgCanvas)
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $rsvpEvent) { RSVPSheet(event: $0) }
-    }
-
-    private func outfitIdea(_ caption: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            CoverPlaceholder(height: 200, cornerRadius: Radius.md)
-            Text(caption)
-                .font(Typo.subheadline)
-                .foregroundStyle(Palette.textPrimary)
-        }
-        .frame(maxWidth: .infinity)
     }
 }
 

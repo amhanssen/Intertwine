@@ -192,8 +192,20 @@ final class AppStore {
         }
     }
 
+    /// Hides a published event from guests again. Their replies are kept.
+    func unpublish(_ id: UUID) {
+        guard var event = event(id) else { return }
+        event.status = .draft
+        upsert(event)
+    }
+
     private func upsert(_ event: WeddingEvent) {
         coupleChange { data in
+            let old = data.events.first { $0.id == event.id }
+            if data.remoteWeddingID != nil,
+               (old?.moodPhotos ?? []) != (event.moodPhotos ?? []) || (old?.moodLink ?? "") != (event.moodLink ?? "") {
+                data.changedMoodIDs = Array(Set((data.changedMoodIDs ?? []) + [event.id]))
+            }
             if let index = data.events.firstIndex(where: { $0.id == event.id }) {
                 data.events[index] = event
             } else {
@@ -207,13 +219,16 @@ final class AppStore {
         coupleChange { data in
             data.events.removeAll { $0.id == id }
             data.rsvps.removeAll { $0.eventID == id }
+            // Its to-dos and vendors stay, without the event (the database does the same).
+            data.tasks = data.tasks?.map { var t = $0; if t.eventID == id { t.eventID = nil }; return t }
+            data.vendors = data.vendors?.map { var v = $0; if v.eventID == id { v.eventID = nil }; return v }
             if data.remoteWeddingID != nil { data.deletedEventIDs = (data.deletedEventIDs ?? []) + [id] }
         }
         removeUnusedPhotos()
     }
 
     private func removeUnusedPhotos() {
-        var used = Set(data.events.compactMap(\.photoFileName))
+        var used = Set(data.events.compactMap(\.photoFileName) + data.events.flatMap(\.moodFiles))
         if let couple = data.wedding.couplePhotoFileName { used.insert(couple) }
         PhotoStore.removeUnused(keeping: used)
     }
@@ -234,6 +249,104 @@ final class AppStore {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return }
         coupleChange { $0.guests.append(Guest(name: trimmed, partySize: max(1, partySize), inviteCode: Supabase.makeInviteCode())) }
+    }
+
+    func saveGuest(_ id: UUID, name: String, partySize: Int) {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return }
+        coupleChange { data in
+            guard let index = data.guests.firstIndex(where: { $0.id == id }) else { return }
+            data.guests[index].name = trimmed
+            data.guests[index].partySize = min(20, max(1, partySize))
+        }
+    }
+
+    func deleteGuest(_ id: UUID) {
+        coupleChange { data in
+            data.guests.removeAll { $0.id == id }
+            data.rsvps.removeAll { $0.guestID == id }
+            data.gifts = data.gifts?.map { var g = $0; if g.guestID == id { g.guestID = nil }; return g }
+            if data.remoteWeddingID != nil { data.deletedGuestIDs = (data.deletedGuestIDs ?? []) + [id] }
+        }
+    }
+
+    /// Adds guests from a pasted list, skipping names already invited.
+    func addGuests(_ people: [PastedGuest]) {
+        var seen = Set(data.guests.map { $0.name.lowercased() })
+        let new = people.filter { seen.insert($0.name.lowercased()).inserted }
+        guard !new.isEmpty else { return }
+        coupleChange { data in
+            data.guests += new.map { Guest(name: $0.name, partySize: $0.party, inviteCode: Supabase.makeInviteCode()) }
+        }
+    }
+
+    // MARK: - Planning (couple only)
+
+    var tasks: [PlanTask] { data.tasks ?? [] }
+    var vendors: [Vendor] { data.vendors ?? [] }
+
+    /// Earliest due date first; to-dos without one go last, in the order they were added.
+    func byDue(_ list: [PlanTask]) -> [PlanTask] {
+        list.enumerated().sorted { a, b in
+            let x = a.element.due ?? .distantFuture, y = b.element.due ?? .distantFuture
+            return x == y ? a.offset < b.offset : x < y
+        }.map(\.element)
+    }
+
+    var openTasks: [PlanTask] { byDue(tasks.filter { !$0.done }) }
+
+    /// Overdue or due in the next two weeks (shown on Home).
+    var tasksDueSoon: [PlanTask] {
+        openTasks.filter { $0.due.map { Planning.daysUntil($0) <= 14 } ?? false }
+    }
+
+    func saveTasks(_ list: [PlanTask]) {
+        // The database allows 300 characters.
+        let clean = list.map { var t = $0; t.title = Planning.trim(t.title, to: 300); return t }.filter { !$0.title.isEmpty }
+        guard !clean.isEmpty else { return }
+        coupleChange { data in
+            for task in clean {
+                if let index = data.tasks?.firstIndex(where: { $0.id == task.id }) {
+                    data.tasks?[index] = task
+                } else {
+                    data.tasks = (data.tasks ?? []) + [task]
+                }
+            }
+            if data.remoteWeddingID != nil {
+                data.changedTaskIDs = Array(Set((data.changedTaskIDs ?? []) + clean.map(\.id)))
+            }
+        }
+    }
+
+    func deleteTask(_ id: UUID) {
+        coupleChange { data in
+            data.tasks?.removeAll { $0.id == id }
+            if data.remoteWeddingID != nil { data.deletedTaskIDs = (data.deletedTaskIDs ?? []) + [id] }
+        }
+    }
+
+    func saveVendor(_ vendor: Vendor) {
+        var v = vendor
+        v.name = Planning.trim(v.name, to: 300)
+        v.notes = Planning.trim(v.notes, to: 5000)
+        guard !v.name.isEmpty else { return }
+        coupleChange { data in
+            if let index = data.vendors?.firstIndex(where: { $0.id == v.id }) {
+                data.vendors?[index] = v
+            } else {
+                data.vendors = (data.vendors ?? []) + [v]
+            }
+            if data.remoteWeddingID != nil {
+                data.changedVendorIDs = Array(Set((data.changedVendorIDs ?? []) + [v.id]))
+            }
+        }
+    }
+
+    func deleteVendor(_ id: UUID) {
+        coupleChange { data in
+            data.vendors?.removeAll { $0.id == id }
+            if data.remoteWeddingID != nil { data.deletedVendorIDs = (data.deletedVendorIDs ?? []) + [id] }
+        }
     }
 
     func answer(_ questionID: UUID, with text: String) {
@@ -491,6 +604,9 @@ final class AppStore {
         coupleChange { data in
             data.remoteWeddingID = UUID()
             data.isDemo = false
+            data.changedTaskIDs = data.tasks?.map(\.id)
+            data.changedVendorIDs = data.vendors?.map(\.id)
+            data.changedMoodIDs = data.events.map(\.id)
             for index in data.guests.indices where data.guests[index].inviteCode == nil {
                 data.guests[index].inviteCode = Supabase.makeInviteCode()
             }
@@ -539,6 +655,9 @@ final class AppStore {
             }
             var downloaded = try await Sync.download(into: snapshot, weddingID: weddingID, as: db)
             downloaded.changedGiftIDs = nil
+            downloaded.changedTaskIDs = nil
+            downloaded.changedVendorIDs = nil
+            downloaded.changedMoodIDs = nil
             // Fetch photos picked on the other phone first, so they appear with the new data.
             await PhotoStore.download(([downloaded.wedding.remotePhotoURL] + downloaded.events.map(\.remotePhotoURL)).compactMap { $0 })
             downloaded.uploadedPhotos = Array(Set((snapshot.uploadedPhotos ?? []) + uploadedPhotos))
@@ -551,6 +670,8 @@ final class AppStore {
                     data.deletedGuestIDs = nil
                     data.deletedRegistryIDs = nil
                     data.deletedLinkIDs = nil
+                    data.deletedTaskIDs = nil
+                    data.deletedVendorIDs = nil
                 }
                 removeUnusedPhotos()
             } else {

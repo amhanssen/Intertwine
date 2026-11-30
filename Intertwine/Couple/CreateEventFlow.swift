@@ -14,6 +14,7 @@ struct CreateEventFlow: View {
     @State private var didPublish = false
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var loadingPhoto = false
+    @State private var loadingMood = false
     private let wasPublished: Bool
     private let isNew: Bool
 
@@ -100,6 +101,7 @@ struct CreateEventFlow: View {
             Text("Start with a name and a short welcome. You’ll add the time, place and dress code next.")
                 .font(Typo.subheadline)
                 .foregroundStyle(Palette.textSecondary)
+            suggestions
             FieldBox(label: "Event type") {
                 Picker("Event type", selection: $event.type) {
                     ForEach(eventTypes, id: \.self) { Text($0).tag($0) }
@@ -114,6 +116,42 @@ struct CreateEventFlow: View {
             LabeledField(label: "Welcome message (optional)", text: $event.welcomeMessage,
                          placeholder: "Join us for drinks before the big day.", multiline: true)
             coverPhotoField
+        }
+    }
+
+    /// Ready-made events the couple hasn't added yet.
+    @ViewBuilder private var suggestions: some View {
+        let taken = Set(store.data.events.map { $0.name.lowercased() })
+        let left = EventSuggestion.all.filter { !taken.contains($0.name.lowercased()) }
+        if isNew && !left.isEmpty {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                SectionTitle("Suggestions")
+                Text("Tap one to fill in the details. You can change anything.")
+                    .font(Typo.footnote)
+                    .foregroundStyle(Palette.textSecondary)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: Space.xs) {
+                        ForEach(left) { suggestion in
+                            let selected = event.name == suggestion.name
+                            Button(suggestion.name) {
+                                event.type = suggestion.type
+                                event.name = suggestion.name
+                                event.welcomeMessage = suggestion.welcome
+                                event.dressCode = suggestion.dress
+                                event.rsvpRequired = suggestion.rsvp
+                            }
+                            .buttonStyle(.plain)
+                            .font(Typo.subheadline)
+                            .foregroundStyle(Palette.textPrimary)
+                            .padding(.horizontal, Space.md)
+                            .frame(minHeight: 44)
+                            .background(selected ? Palette.bgAccentSubtle : Palette.bgSurface, in: Capsule())
+                            .overlay { Capsule().strokeBorder(Palette.borderDefault, lineWidth: 1) }
+                            .accessibilityAddTraits(selected ? .isSelected : [])
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -209,6 +247,7 @@ struct CreateEventFlow: View {
                 LabeledField(label: "Guidance for guests", text: $event.dressGuidance,
                              placeholder: "Dresses or suits; comfortable shoes welcome.", multiline: true)
             }
+            MoodBoardEditor(event: $event, loading: $loadingMood)
             VStack(alignment: .leading, spacing: Space.md) {
                 SectionTitle("RSVP")
                 Picker("RSVP", selection: $event.rsvpRequired) {
@@ -250,7 +289,7 @@ struct CreateEventFlow: View {
                 }
             }
             WherePanel(event: event, linksEnabled: false)
-            DressCodePanel(event: event)
+            DressCodePanel(event: event, linksEnabled: false)
         }
     }
 
@@ -292,14 +331,21 @@ struct CreateEventFlow: View {
 
     // MARK: Footer
 
+    private func cleanLink() {
+        guard let link = event.moodLink, !link.isEmpty else { return }
+        event.moodLink = Mood.boardLink(link)
+    }
+
     @ViewBuilder private var footer: some View {
         switch step {
         case 1, 2, 3:
             Button(step == 3 ? "Preview as guest" : "Continue") { next() }
                 .buttonStyle(.primary)
+                .disabled(loadingMood)
             if !wasPublished {
-                Button("Save draft") { store.saveDraft(event); dismiss() }
+                Button("Save draft") { cleanLink(); store.saveDraft(event); dismiss() }
                     .buttonStyle(.tertiary)
+                    .disabled(loadingMood)
             }
         case 4:
             Button("Looks good, continue") { step = 5 }
@@ -323,12 +369,14 @@ struct CreateEventFlow: View {
         switch step {
         case 1: blocked = trimmed(event.name).isEmpty
         case 2: blocked = event.day == nil || event.startTime == nil || trimmed(event.venue).isEmpty
+        case 3: blocked = !trimmed(event.moodLink ?? "").isEmpty && Mood.webURL(Mood.boardLink(event.moodLink ?? "")) == nil
         default: blocked = false
         }
         if blocked {
             showErrors = true
         } else {
             showErrors = false
+            if step == 3 { cleanLink() }
             step += 1
         }
     }

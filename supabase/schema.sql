@@ -91,8 +91,8 @@ create table if not exists registry_items (
 );
 -- Added later; "if not exists" keeps re-runs safe. For a cash fund, price is the goal.
 alter table registry_items add column if not exists link text not null default '';
--- Mood board: photo addresses for an event's "What to wear" (the app doesn't send this column,
--- so its sync leaves the board alone).
+-- Mood board: photo addresses for an event's "What to wear" (the app only sends this
+-- for events whose board changed on the phone, so its sync leaves other boards alone).
 alter table events add column if not exists mood_photos text[] not null default '{}';
 -- A link to the couple's own Pinterest board (or any page of ideas) for that event.
 alter table events add column if not exists mood_link text not null default '';

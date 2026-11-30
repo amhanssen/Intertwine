@@ -125,6 +125,7 @@ struct WherePanel: View {
 /// Dress code summary panel.
 struct DressCodePanel: View {
     let event: WeddingEvent
+    var linksEnabled = true
 
     var body: some View {
         Panel {
@@ -139,6 +140,7 @@ struct DressCodePanel: View {
                     .font(Typo.subheadline)
                     .foregroundStyle(Palette.textSecondary)
             }
+            MoodBoardView(event: event, linksEnabled: linksEnabled)
         }
     }
 }

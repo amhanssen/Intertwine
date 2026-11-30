@@ -20,21 +20,35 @@ enum Sync {
         try await db.upsert("registry_items", data.registry.map { RegistryRow($0, wedding: weddingID) })
         try await db.upsert("registry_links", (data.registryLinks ?? []).map { LinkRow($0, wedding: weddingID) })
         try await db.upsert("updates", data.updates.map { UpdateRow($0, wedding: weddingID) })
+        let guestIDs = Set(data.guests.map(\.id))
         // Questions come from guests; the couple only adds answers.
-        try await db.upsert("questions", data.questions.filter { $0.answer != nil }.map { QuestionRow($0, wedding: weddingID) })
+        try await db.upsert("questions", data.questions.filter { $0.answer != nil }.map {
+            QuestionRow($0, wedding: weddingID, guests: guestIDs)
+        })
         // Gifts come from guests too; the couple only ticks off thank-you notes. Sent one by
         // one so a gift a guest took back in the meantime isn't brought back.
         for id in data.changedGiftIDs ?? [] {
             guard let gift = data.gifts?.first(where: { $0.id == id }) else { continue }
             try await db.update("registry_gifts", "id=eq.\(id.uuidString.lowercased())", ["thank_you_sent": gift.thankYouSent])
         }
+        // Mood boards, to-dos and vendors are often changed on the website, so only what
+        // changed on this phone is sent.
+        for id in data.changedMoodIDs ?? [] {
+            guard let event = data.events.first(where: { $0.id == id }) else { continue }
+            try await db.update("events", "id=eq.\(id.uuidString.lowercased())", MoodRow(event, wedding: weddingID))
+        }
+        let eventIDs = Set(data.events.map(\.id))
+        let tasks = (data.tasks ?? []).filter { (data.changedTaskIDs ?? []).contains($0.id) }
+        let vendors = (data.vendors ?? []).filter { (data.changedVendorIDs ?? []).contains($0.id) }
+        try await db.upsert("tasks", tasks.map { TaskRow($0, wedding: weddingID, events: eventIDs) })
+        try await db.upsert("vendors", vendors.map { VendorRow($0, wedding: weddingID, events: eventIDs) })
         return uploaded
     }
 
     /// Copies photos picked on this phone to the database, skipping ones already there.
     private static func uploadPhotos(_ data: AppData, weddingID: UUID, as db: REST) async throws -> [String] {
         let done = Set(data.uploadedPhotos ?? [])
-        let names = (data.events.compactMap(\.photoFileName) + [data.wedding.couplePhotoFileName].compactMap { $0 })
+        let names = (data.events.compactMap(\.photoFileName) + data.events.flatMap(\.moodFiles) + [data.wedding.couplePhotoFileName].compactMap { $0 })
             .filter { !done.contains($0) }
         var uploaded: [String] = []
         for name in Set(names) {
@@ -51,6 +65,9 @@ enum Sync {
         if !events.isEmpty { try await db.delete("events", "id=in.(\(list(events)))") }
         if !guests.isEmpty { try await db.delete("guests", "id=in.(\(list(guests)))") }
         if !items.isEmpty { try await db.delete("registry_items", "id=in.(\(list(items)))") }
+        let tasks = data.deletedTaskIDs ?? [], vendors = data.deletedVendorIDs ?? []
+        if !tasks.isEmpty { try await db.delete("tasks", "id=in.(\(list(tasks)))") }
+        if !vendors.isEmpty { try await db.delete("vendors", "id=in.(\(list(vendors)))") }
         if !links.isEmpty { try await db.delete("registry_links", "id=in.(\(list(links)))") }
     }
 
@@ -69,6 +86,8 @@ enum Sync {
         let gifts: [GiftRow] = registry.isEmpty ? [] :
             try await db.select("registry_gifts", "item_id=in.(\(list(registry.map(\.id))))&order=given_at.desc")
         let links: [LinkRow] = try await db.select("registry_links", "wedding_id=\(id)&order=created_at")
+        let tasks: [TaskRow] = try await db.select("tasks", "wedding_id=\(id)&order=created_at,id")
+        let vendors: [VendorRow] = try await db.select("vendors", "wedding_id=\(id)&order=created_at,id")
 
         var data = local
         data.wedding = weddingRow.wedding(keeping: local.wedding, weddingID: weddingID)
@@ -84,6 +103,8 @@ enum Sync {
                                  uniquingKeysWith: { a, _ in a })
         data.gifts = gifts.map { pending[$0.id] ?? $0.gift }
         data.registryLinks = links.map(\.link)
+        data.tasks = tasks.map(\.task)
+        data.vendors = vendors.map(\.vendor)
         return data
     }
 
@@ -197,6 +218,9 @@ private struct EventRow: Codable {
     var rsvp_deadline: String?
     var status: String
     var photo_url: String?
+    // Read here, but sent separately (MoodRow) and only when changed on this phone.
+    var mood_photos: [String]?
+    var mood_link: String?
 
     init(_ e: WeddingEvent, wedding: UUID) {
         id = e.id
@@ -254,6 +278,11 @@ private struct EventRow: Codable {
         e.rsvpDeadline = DB.day(rsvp_deadline)
         e.status = EventStatus(rawValue: status) ?? .draft
         e.remotePhotoURL = remotePhoto(photo_url, localFile: local?.photoFileName, weddingID: weddingID)
+        // Keep showing this phone's own copy of photos picked here.
+        let files = Dictionary((local?.moodFiles ?? []).map { (Supabase.photoURL($0, wedding: weddingID), $0) },
+                               uniquingKeysWith: { a, _ in a })
+        e.moodPhotos = (mood_photos ?? []).map { files[$0] ?? $0 }
+        e.moodLink = mood_link ?? ""
         return e
     }
 }
@@ -299,14 +328,27 @@ private struct QuestionRow: Codable {
     var answer: String?
     var asked_at: String
 
-    init(_ q: GuestQuestion, wedding: UUID) {
+    init(_ q: GuestQuestion, wedding: UUID, guests: Set<UUID>) {
         id = q.id
         wedding_id = wedding
-        guest_id = q.guestID
+        // A guest who was removed can't be pointed to any more.
+        guest_id = guests.contains(q.guestID) ? q.guestID : nil
         event_id = q.eventID
         text = q.text
         answer = q.answer
         asked_at = DB.timestamp.string(from: q.askedAt)
+    }
+
+    // Written out so every row has the same fields, which adding several at once requires.
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(wedding_id, forKey: .wedding_id)
+        try c.encode(guest_id, forKey: .guest_id)
+        try c.encode(event_id, forKey: .event_id)
+        try c.encode(text, forKey: .text)
+        try c.encode(answer, forKey: .answer)
+        try c.encode(asked_at, forKey: .asked_at)
     }
 
     var question: GuestQuestion {
@@ -392,4 +434,91 @@ private struct LinkRow: Codable {
     }
 
     var link: RegistryLink { RegistryLink(id: id, name: name, url: url) }
+}
+
+private struct MoodRow: Encodable {
+    var mood_photos: [String]
+    var mood_link: String
+
+    init(_ e: WeddingEvent, wedding: UUID) {
+        mood_photos = (e.moodPhotos ?? []).map { Mood.isWeb($0) ? $0 : Supabase.photoURL($0, wedding: wedding) }
+        mood_link = e.moodLink ?? ""
+    }
+}
+
+private struct TaskRow: Codable {
+    var id: UUID
+    var wedding_id: UUID
+    var title: String
+    var due: String?
+    var done: Bool
+    var event_id: UUID?
+
+    init(_ t: PlanTask, wedding: UUID, events: Set<UUID>) {
+        id = t.id
+        wedding_id = wedding
+        title = t.title
+        due = DB.day(t.due)
+        done = t.done
+        event_id = t.eventID.flatMap { events.contains($0) ? $0 : nil }
+    }
+
+    // Written out so cleared fields are sent as null rather than left unchanged.
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(wedding_id, forKey: .wedding_id)
+        try c.encode(title, forKey: .title)
+        try c.encode(due, forKey: .due)
+        try c.encode(done, forKey: .done)
+        try c.encode(event_id, forKey: .event_id)
+    }
+
+    var task: PlanTask { PlanTask(id: id, title: title, due: DB.day(due), done: done, eventID: event_id) }
+}
+
+private struct VendorRow: Codable {
+    var id: UUID
+    var wedding_id: UUID
+    var category: String
+    var name: String
+    var contact_name: String
+    var phone: String
+    var email: String
+    var website: String
+    var notes: String
+    var event_id: UUID?
+
+    init(_ v: Vendor, wedding: UUID, events: Set<UUID>) {
+        id = v.id
+        wedding_id = wedding
+        category = v.category
+        name = v.name
+        contact_name = v.contactName
+        phone = v.phone
+        email = v.email
+        website = v.website
+        notes = v.notes
+        event_id = v.eventID.flatMap { events.contains($0) ? $0 : nil }
+    }
+
+    // Written out so an unlinked event is sent as null rather than left unchanged.
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(wedding_id, forKey: .wedding_id)
+        try c.encode(category, forKey: .category)
+        try c.encode(name, forKey: .name)
+        try c.encode(contact_name, forKey: .contact_name)
+        try c.encode(phone, forKey: .phone)
+        try c.encode(email, forKey: .email)
+        try c.encode(website, forKey: .website)
+        try c.encode(notes, forKey: .notes)
+        try c.encode(event_id, forKey: .event_id)
+    }
+
+    var vendor: Vendor {
+        Vendor(id: id, category: category, name: name, contactName: contact_name, phone: phone,
+               email: email, website: website, notes: notes, eventID: event_id)
+    }
 }

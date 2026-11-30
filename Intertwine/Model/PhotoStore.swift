@@ -84,10 +84,14 @@ enum PhotoStore {
         }
     }
 
-    /// Deletes saved photos that no event uses any more (replaced, removed or reset).
+    /// Deletes saved photos that no event uses any more (replaced, removed or reset). Photos from
+    /// the last day are left alone: they may be in a form that isn't saved yet.
     static func removeUnused(keeping used: Set<String>) {
         let files = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
         for file in files where !used.contains(file) {
+            let path = folder.appendingPathComponent(file).path
+            let created = (try? FileManager.default.attributesOfItem(atPath: path))?[.creationDate] as? Date
+            if let created, created > Date().addingTimeInterval(-86_400) { continue }
             try? FileManager.default.removeItem(at: folder.appendingPathComponent(file))
             cache.removeObject(forKey: file as NSString)
         }

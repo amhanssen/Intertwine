@@ -2,10 +2,10 @@ import PhotosUI
 import SwiftUI
 
 enum CoupleTab: Hashable {
-    case home, events, guests, registry
+    case home, events, guests, registry, planning
 }
 
-/// Couple app — tabs: Home, Events, Guests, Registry (matches the Figma tab bar, Role = Couple).
+/// Couple app — tabs: Home, Events, Guests, Registry, Planning.
 struct CoupleTabView: View {
     @State private var tab: CoupleTab = .home
 
@@ -27,6 +27,10 @@ struct CoupleTabView: View {
                 .modifier(AppTabBarStyle())
                 .tabItem { Label("Registry", systemImage: "gift") }
                 .tag(CoupleTab.registry)
+            PlanningView()
+                .modifier(AppTabBarStyle())
+                .tabItem { Label("Planning", systemImage: "checklist") }
+                .tag(CoupleTab.planning)
         }
     }
 }
@@ -107,13 +111,14 @@ struct CoupleHomeView: View {
             RowGroup {
                 let drafts = store.draftEvents
                 let questions = store.unansweredQuestions
+                let soon = store.tasksDueSoon
                 if store.data.events.isEmpty {
                     Button { editing = WeddingEvent() } label: {
                         ListRow(title: "Add your first event",
                                 subtitle: "Start with the Welcome Party or the Wedding Day")
                     }
                     .buttonStyle(.plain)
-                } else if drafts.isEmpty && questions.isEmpty {
+                } else if drafts.isEmpty && questions.isEmpty && soon.isEmpty {
                     ListRow(title: "You’re all caught up", subtitle: "Nothing needs you right now", showsChevron: false)
                 }
                 ForEach(Array(drafts.enumerated()), id: \.element.id) { index, event in
@@ -131,6 +136,14 @@ struct CoupleHomeView: View {
                     Button { selectedTab = .guests } label: {
                         ListRow(title: questions.count == 1 ? "1 guest question" : "\(questions.count) guest questions",
                                 subtitle: "Answer so guests don’t have to text you")
+                    }
+                    .buttonStyle(.plain)
+                }
+                if !soon.isEmpty {
+                    if store.data.events.isEmpty || !drafts.isEmpty || !questions.isEmpty { RowDivider() }
+                    Button { selectedTab = .planning } label: {
+                        ListRow(title: "\(soon.count) \(Format.noun(soon.count, "to-do")) due soon",
+                                subtitle: soon.prefix(2).map(\.title).joined(separator: " · "))
                     }
                     .buttonStyle(.plain)
                 }
@@ -228,7 +241,10 @@ struct EventsView: View {
                                           photo: event.coverPhoto)
                             }
                             .buttonStyle(.plain)
-                            .contextMenu { deleteButton(event) }
+                            .contextMenu {
+                                Button("Unpublish", systemImage: "eye.slash") { store.unpublish(event.id) }
+                                deleteButton(event)
+                            }
                         }
                     }
                 }
@@ -261,6 +277,7 @@ struct CoupleEventDetailView: View {
     @Environment(AppStore.self) private var store
     let eventID: UUID
     @State private var editing: WeddingEvent?
+    @State private var confirmingUnpublish = false
 
     var body: some View {
         Group {
@@ -271,8 +288,13 @@ struct CoupleEventDetailView: View {
                         rsvpPanel(event)
                         WherePanel(event: event)
                         DressCodePanel(event: event)
+                        EventPlanningSection(eventID: event.id)
                         Button("Edit event") { editing = event }
                             .buttonStyle(.secondary)
+                        if event.status == .published {
+                            Button("Unpublish") { confirmingUnpublish = true }
+                                .buttonStyle(.tertiary)
+                        }
                     }
                     .screenStyle()
                 }
@@ -283,6 +305,11 @@ struct CoupleEventDetailView: View {
         .background(Palette.bgCanvas)
         .navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(item: $editing) { CreateEventFlow(event: $0) }
+        .confirmationDialog("Unpublish this event?", isPresented: $confirmingUnpublish, titleVisibility: .visible) {
+            Button("Unpublish") { store.unpublish(eventID) }
+        } message: {
+            Text("Guests won’t see it until you publish it again. Their replies are kept.")
+        }
     }
 
     private func rsvpPanel(_ event: WeddingEvent) -> some View {

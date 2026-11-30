@@ -55,6 +55,14 @@ struct WeddingEvent: Identifiable, Codable, Hashable {
     /// The cover photo's web address when it was picked on another phone (so this phone
     /// doesn't have the file). Kept so syncing from here doesn't remove it.
     var remotePhotoURL: String? = nil
+    /// Mood board for "What to wear": web addresses, or file names of photos picked on this
+    /// phone (saved by `PhotoStore`). Nil in data saved before mood boards existed.
+    var moodPhotos: [String]? = nil
+    /// The couple's Pinterest board (or any page of ideas).
+    var moodLink: String? = nil
+
+    /// Mood photos that are files on this phone rather than web addresses.
+    var moodFiles: [String] { (moodPhotos ?? []).filter { !Mood.isWeb($0) } }
 
     /// Everything a guest needs before the event can be published.
     var missingDetails: [String] {
@@ -183,6 +191,29 @@ struct RegistryLink: Identifiable, Codable, Hashable {
     var url: String
 }
 
+/// A to-do on the couple's Planning tab. Guests never see these.
+struct PlanTask: Identifiable, Codable, Hashable {
+    var id: UUID = UUID()
+    var title: String = ""
+    var due: Date? = nil
+    var done: Bool = false
+    /// The event it belongs to, if any.
+    var eventID: UUID? = nil
+}
+
+/// A photographer, florist, caterer… with their contact details. Guests never see these.
+struct Vendor: Identifiable, Codable, Hashable {
+    var id: UUID = UUID()
+    var category: String = ""
+    var name: String = ""
+    var contactName: String = ""
+    var phone: String = ""
+    var email: String = ""
+    var website: String = ""
+    var notes: String = ""
+    var eventID: UUID? = nil
+}
+
 /// Everything the app stores. Saved as one JSON file on the device.
 struct AppData: Codable {
     var wedding: Wedding
@@ -195,6 +226,9 @@ struct AppData: Codable {
     /// Who gave what. Nil in data saved before gifts existed.
     var gifts: [RegistryGift]? = nil
     var registryLinks: [RegistryLink]? = nil
+    /// Planning. Nil in data saved before the Planning tab existed.
+    var tasks: [PlanTask]? = nil
+    var vendors: [Vendor]? = nil
     /// The guest whose view the app shows in guest mode (demo: Rosa).
     var currentGuestID: UUID
     var account: CoupleAccount? = nil
@@ -213,6 +247,14 @@ struct AppData: Codable {
     var deletedLinkIDs: [UUID]? = nil
     /// Gifts whose thank-you checkbox changed on the phone, still to send to the database.
     var changedGiftIDs: [UUID]? = nil
+    /// Planning changes still to send. Only these are uploaded, so an old copy on this phone
+    /// never replaces or brings back something changed on the website.
+    var changedTaskIDs: [UUID]? = nil
+    var changedVendorIDs: [UUID]? = nil
+    var deletedTaskIDs: [UUID]? = nil
+    var deletedVendorIDs: [UUID]? = nil
+    /// Events whose mood board changed on this phone.
+    var changedMoodIDs: [UUID]? = nil
     /// Photos already copied to the database, so each one is uploaded only once.
     var uploadedPhotos: [String]? = nil
 }
