@@ -29,10 +29,7 @@ struct OnboardingFlow: View {
                                 if draft.role == .couple { path.append(.account) } else { store.startDemo(as: .guest) }
                             }
                         case .account:
-                            AccountStep(draft: draft) {
-                                if !draft.weddingCreated { draft.wedding.coupleNames = draft.defaultCoupleNames }
-                                path.append(.wedding)
-                            }
+                            AccountStep(draft: draft, onSignIn: { signingIn = true }) { path.append(.wedding) }
                         case .wedding:
                             WeddingStep(draft: draft) {
                                 draft.save(to: store)
@@ -89,7 +86,13 @@ struct OnboardingFlow: View {
         }
         .sheet(isPresented: $signingIn) {
             // Signed in, but no wedding on this account yet: set one up.
-            SignInSheet { path = [.role, .wedding] }
+            SignInSheet {
+                draft.role = .couple
+                path = [.role, .wedding]
+            } onCreateAccount: {
+                draft.role = .couple
+                path = [.role, .account]
+            }
         }
         .toolbar(.hidden, for: .navigationBar)
         .confirmationDialog("Set up a new wedding?", isPresented: $confirmStartOver, titleVisibility: .visible) {
@@ -116,8 +119,6 @@ struct OnboardingFlow: View {
 @Observable
 final class OnboardingDraft {
     var role: Role = .couple
-    var name = ""
-    var partnerName = ""
     var email = ""
     var wedding = Wedding(
         coupleNames: "", date: Calendar.current.date(byAdding: .year, value: 1, to: Date()) ?? Date(),
@@ -126,14 +127,14 @@ final class OnboardingDraft {
     /// guests added on the next step aren't lost.
     private(set) var weddingCreated = false
 
-    var defaultCoupleNames: String { "\(name.trimmed) & \(partnerName.trimmed)" }
-
     func save(to store: AppStore) {
-        if wedding.coupleNames.trimmed.isEmpty { wedding.coupleNames = defaultCoupleNames }
+        wedding.coupleNames = wedding.coupleNames.trimmed
         if weddingCreated {
             store.updateWedding(wedding)
         } else {
-            store.setUpWedding(wedding, account: CoupleAccount(name: name.trimmed, partnerName: partnerName.trimmed,
+            let names = wedding.coupleNames.split(separator: "&", maxSplits: 1).map { String($0).trimmed }
+            store.setUpWedding(wedding, account: CoupleAccount(name: names.first ?? "",
+                                                               partnerName: names.count > 1 ? names[1] : "",
                                                                email: email.trimmed))
             weddingCreated = true
         }
@@ -204,9 +205,71 @@ struct RoleStep: View {
 
 // MARK: - O3 · Create account
 
+/// The logo, centered heading and subtitle at the top of the account screens, as on the website.
+struct AccountHeader: View {
+    let title: String
+    let subtitle: String
+
+    var body: some View {
+        VStack(spacing: Space.xs) {
+            Monogram(width: 200)
+                .padding(.bottom, Space.sm)
+            Text(title)
+                .font(Typo.title1)
+                .foregroundStyle(Palette.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            Text(subtitle)
+                .font(Typo.body)
+                .foregroundStyle(Palette.textSecondary)
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// A plain text button, like the website's links.
+struct AccountLink: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(Typo.headline)
+                .foregroundStyle(Palette.textSecondary)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct AccountFootnote: View {
+    var body: some View {
+        Text("Guests don’t need an account. They open the personal link you send them.")
+            .font(Typo.footnote)
+            .foregroundStyle(Palette.textTertiary)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+    }
+}
+
+private struct EmailField: View {
+    @Binding var email: String
+
+    var body: some View {
+        LabeledField(label: "Email", text: $email, placeholder: "you@email.com")
+            .textInputAutocapitalization(.never)
+            .keyboardType(.emailAddress)
+            .textContentType(.username)
+            .autocorrectionDisabled()
+    }
+}
+
 struct AccountStep: View {
     @Environment(AppStore.self) private var store
     @Bindable var draft: OnboardingDraft
+    let onSignIn: () -> Void
     let onContinue: () -> Void
     @State private var password = ""
     @State private var working = false
@@ -215,18 +278,11 @@ struct AccountStep: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Space.lg) {
-                ScreenHeader(title: "Create your account",
-                             subtitle: "You and your partner can both sign in to manage the wedding.")
-                LabeledField(label: "Your name", text: $draft.name, placeholder: "Mia")
-                LabeledField(label: "Your partner’s name", text: $draft.partnerName, placeholder: "Ryan")
-                LabeledField(label: "Email", text: $draft.email, placeholder: "mia@example.com")
-                    .textInputAutocapitalization(.never)
-                    .keyboardType(.emailAddress)
-                    .textContentType(.username)
-                    .autocorrectionDisabled()
-                LabeledField(label: "Password", text: $password, placeholder: "At least 8 characters",
-                             helper: "At least 8 characters", secure: true)
+            VStack(spacing: Space.lg) {
+                AccountHeader(title: "Create your account",
+                              subtitle: "Plan every wedding event with your guests, in one shared place.")
+                EmailField(email: $draft.email)
+                LabeledField(label: "Password", text: $password, helper: "At least 8 characters.", secure: true)
                     .textContentType(.newPassword)
                 if let message {
                     Panel(background: waitingForConfirmation ? Palette.bgAccentSubtle : Palette.bgWarning, bordered: false) {
@@ -235,25 +291,25 @@ struct AccountStep: View {
                             .foregroundStyle(waitingForConfirmation ? Palette.textPrimary : Palette.textWarning)
                     }
                 }
+                Button(waitingForConfirmation ? "I’ve confirmed my email" : (working ? "Creating account…" : "Create account")) {
+                    Task { await createAccount() }
+                }
+                .buttonStyle(.primary)
+                .disabled(!canCreate || working)
+                VStack(spacing: Space.xs) {
+                    AccountLink(title: "I already have an account", action: onSignIn)
+                    AccountLink(title: "Set up on this phone only", action: onContinue)
+                }
+                .disabled(working)
+                AccountFootnote()
             }
             .screenStyle()
         }
         .scrollDismissesKeyboard(.interactively)
-        .pinnedFooter {
-            Button(waitingForConfirmation ? "I’ve confirmed my email" : (working ? "Creating account…" : "Create account")) {
-                Task { await createAccount() }
-            }
-            .buttonStyle(.primary)
-            .disabled(!canCreate || working)
-            Button("Set up on this phone only") { onContinue() }
-                .buttonStyle(.tertiary)
-                .disabled(draft.name.trimmed.isEmpty || draft.partnerName.trimmed.isEmpty || working)
-        }
     }
 
     private var canCreate: Bool {
-        !draft.name.trimmed.isEmpty && !draft.partnerName.trimmed.isEmpty
-            && draft.email.contains("@") && password.count >= 8
+        draft.email.contains("@") && password.count >= 8
     }
 
     /// Creates the account, or after an email confirmation, signs in with it.
@@ -286,27 +342,20 @@ struct SignInSheet: View {
     @Environment(\.dismiss) private var dismiss
     /// Called when the account signed in but has no wedding yet.
     let onNoWedding: () -> Void
+    let onCreateAccount: () -> Void
     @State private var email = ""
     @State private var password = ""
     @State private var working = false
     @State private var message: String?
+    @State private var resetting = false
     @State private var resetSent = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: Space.lg) {
-                    ScreenHeader(title: "Welcome back", subtitle: "Sign in to open your wedding on this phone.")
-                    LabeledField(label: "Email", text: $email, placeholder: "mia@example.com")
-                        .textInputAutocapitalization(.never)
-                        .keyboardType(.emailAddress)
-                        .textContentType(.username)
-                        .autocorrectionDisabled()
-                    LabeledField(label: "Password", text: $password, secure: true)
-                        .textContentType(.password)
-                    Button("Forgot password?") { Task { await sendReset() } }
-                        .buttonStyle(.tertiary)
-                        .disabled(working)
+                VStack(spacing: Space.lg) {
+                    AccountHeader(title: "Sign in to Intertwine",
+                                  subtitle: "Use the same email and password as the Intertwine website.")
                     if resetSent {
                         Panel(background: Palette.bgSuccess, bordered: false) {
                             Text("If there’s an account for that email, a reset link is on its way. Check your inbox (and spam).")
@@ -314,6 +363,9 @@ struct SignInSheet: View {
                                 .foregroundStyle(Palette.textSuccess)
                         }
                     }
+                    EmailField(email: $email)
+                    LabeledField(label: "Password", text: $password, secure: true)
+                        .textContentType(.password)
                     if let message {
                         Panel(background: Palette.bgWarning, bordered: false) {
                             Text(message)
@@ -321,35 +373,39 @@ struct SignInSheet: View {
                                 .foregroundStyle(Palette.textWarning)
                         }
                     }
+                    Button(working ? "Signing in…" : "Sign in") { Task { await signIn() } }
+                        .buttonStyle(.primary)
+                        .disabled(!email.contains("@") || password.isEmpty || working)
+                    VStack(spacing: Space.xs) {
+                        AccountLink(title: "Forgot password?") {
+                            message = nil
+                            resetSent = false
+                            resetting = true
+                        }
+                        AccountLink(title: "New here? Create an account") {
+                            dismiss()
+                            onCreateAccount()
+                        }
+                    }
+                    .disabled(working)
+                    AccountFootnote()
                 }
                 .screenStyle()
             }
+            .scrollDismissesKeyboard(.interactively)
             .background(Palette.bgCanvas)
-            .pinnedFooter {
-                Button(working ? "Signing in…" : "Sign in") { Task { await signIn() } }
-                    .buttonStyle(.primary)
-                    .disabled(!email.contains("@") || password.isEmpty || working)
-            }
+            .navigationTitle("Sign in") // names the reset page's back button
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .principal) { Text("") }
             }
-        }
-    }
-
-    private func sendReset() async {
-        message = nil
-        resetSent = false
-        guard email.contains("@") else {
-            message = "Type your email above first, then tap “Forgot password?” again."
-            return
-        }
-        working = true
-        defer { working = false }
-        do {
-            try await Auth.sendReset(email: email.trimmingCharacters(in: .whitespaces))
-            resetSent = true
-        } catch {
-            message = error.localizedDescription
+            .navigationDestination(isPresented: $resetting) {
+                ResetPasswordPage(email: $email) {
+                    resetSent = true
+                    resetting = false
+                }
+            }
         }
     }
 
@@ -360,6 +416,56 @@ struct SignInSheet: View {
             let found = try await store.signIn(email: email.trimmingCharacters(in: .whitespaces), password: password)
             dismiss()
             if !found { onNoWedding() }
+        } catch {
+            message = error.localizedDescription
+        }
+    }
+}
+
+/// Emails a link to choose a new password; the link opens the website.
+struct ResetPasswordPage: View {
+    @Binding var email: String
+    let onSent: () -> Void
+    @State private var working = false
+    @State private var message: String?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.lg) {
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Text("Reset your password")
+                        .font(Typo.title1)
+                        .foregroundStyle(Palette.textPrimary)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Enter the email you signed up with. We’ll send you a link to choose a new password.")
+                        .font(Typo.body)
+                        .foregroundStyle(Palette.textSecondary)
+                }
+                EmailField(email: $email)
+                if let message {
+                    Panel(background: Palette.bgWarning, bordered: false) {
+                        Text(message)
+                            .font(Typo.subheadline)
+                            .foregroundStyle(Palette.textWarning)
+                    }
+                }
+                Button(working ? "Sending…" : "Send reset link") { Task { await send() } }
+                    .buttonStyle(.primary)
+                    .disabled(!email.contains("@") || working)
+            }
+            .screenStyle()
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .background(Palette.bgCanvas)
+    }
+
+    private func send() async {
+        message = nil
+        working = true
+        defer { working = false }
+        do {
+            try await Auth.sendReset(email: email.trimmed)
+            onSent()
         } catch {
             message = error.localizedDescription
         }
@@ -377,7 +483,7 @@ struct WeddingStep: View {
             VStack(alignment: .leading, spacing: Space.lg) {
                 ScreenHeader(title: "Tell us about the wedding",
                              subtitle: "Guests see this on every invite. You can change it later.")
-                LabeledField(label: "Names shown to guests", text: $draft.wedding.coupleNames, placeholder: "Mia & Ryan")
+                LabeledField(label: "Your names", text: $draft.wedding.coupleNames, placeholder: "Mia & Ryan")
                 FieldBox(label: "Wedding date") {
                     DatePicker("Wedding date", selection: $draft.wedding.date, in: Date()..., displayedComponents: .date)
                         .labelsHidden()
@@ -397,6 +503,7 @@ struct WeddingStep: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Skip", action: onContinue)
+                    .disabled(draft.wedding.coupleNames.trimmed.isEmpty)
             }
         }
         .pinnedFooter {
@@ -405,6 +512,7 @@ struct WeddingStep: View {
                 .disabled(draft.wedding.coupleNames.trimmed.isEmpty)
             Button("Skip for now", action: onContinue)
                 .buttonStyle(.tertiary)
+                .disabled(draft.wedding.coupleNames.trimmed.isEmpty)
         }
     }
 }
