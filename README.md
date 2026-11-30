@@ -50,14 +50,13 @@ To change a color, edit `design-tokens.json`, then run:
 python3 scripts/generate_colors.py
 ```
 
-### Using the Elido font
+### Heading font
 
-Headings ask for the brand font Elido and fall back to the system font until it's added. To add it:
-1. Drag the Elido font files (`.otf` or `.ttf`) into the `Intertwine` folder in Xcode.
-2. In the target's **Info** tab, add **Fonts provided by application** and list each file name.
-3. In `Tokens.swift`, set `Typo.headingBold` and `Typo.headingMedium` to the fonts' PostScript names, which you can find in Font Book under ⓘ.
+Headings use Alegreya Sans (free, SIL Open Font License), the same backup font the website uses. The files and license are in `Intertwine/Fonts`, and `Typo` in `Tokens.swift` loads them. To switch to Elido once you have a license that allows embedding it in an app:
+1. Drag the Elido font files into `Intertwine/Fonts`.
+2. In `Tokens.swift`, change the file names in `registerFonts`, and set `headingBold` and `headingMedium` to the fonts' PostScript names (Font Book, under ⓘ).
 
-Check the font's license allows embedding it in an app.
+Trial font files usually don't allow this, so don't add those.
 
 ## Project layout
 
