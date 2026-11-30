@@ -142,7 +142,16 @@ final class AppStore {
     }
 
     var totalInvitedPeople: Int { data.guests.reduce(0) { $0 + $1.partySize } }
-    var totalReplies: Int { data.rsvps.count }
+
+    /// Replies to events guests can see.
+    var publishedReplies: Int { publishedEvents.reduce(0) { sum, e in sum + data.rsvps.filter { $0.eventID == e.id }.count } }
+
+    /// "12 attending · 1 can’t go · 4 waiting"
+    func rsvpLine(_ event: WeddingEvent) -> String {
+        guard event.rsvpRequired else { return "No RSVP needed" }
+        let counts = rsvpCounts(for: event)
+        return "\(counts.attending) attending · \(counts.declined) can’t go · \(counts.pending) waiting"
+    }
 
     /// Published events where the current guest still owes a reply.
     var eventsNeedingMyReply: [WeddingEvent] {
@@ -238,11 +247,21 @@ final class AppStore {
         change { data in
             data.wedding.couplePhotoFileName = fileName
             data.wedding.remotePhotoURL = nil
+            data.wedding.photoPosX = nil
+            data.wedding.photoPosY = nil
             if fileName == nil { data.wedding.couplePhoto = nil }
             if data.remoteWeddingID != nil { data.needsUpload = true }
         }
         Task { await sync() }
         removeUnusedPhotos()
+    }
+
+    /// Which part of the couple photo shows when it's cropped, in percent.
+    func setPhotoPosition(x: Double, y: Double) {
+        coupleChange { data in
+            data.wedding.photoPosX = x.rounded()
+            data.wedding.photoPosY = y.rounded()
+        }
     }
 
     func addGuest(named name: String, partySize: Int) {
@@ -386,7 +405,13 @@ final class AppStore {
     /// "$449 · Bought", "$180 · Available" or "$1,240 of $3,000" (Figma: CR1).
     func registrySubtitle(_ item: RegistryItem) -> String {
         if item.isFund { return "\(Format.price(raised(item))) of \(Format.price(item.price))" }
-        return "\(Format.price(item.price)) · \(isTaken(item) ? "Bought" : "Available")"
+        return "\(Format.price(item.price)) · \(giftStatus(item))"
+    }
+
+    private func giftStatus(_ item: RegistryItem) -> String {
+        if item.purchased { return "You have it" }
+        guard let gift = gifts(for: item).first else { return "Available" }
+        return "\(gift.guestID.map(guestName) ?? "A guest") is getting it"
     }
 
     /// Adds a gift or fund, or saves changes to one.
@@ -435,12 +460,13 @@ final class AppStore {
 
     /// Links a registry at another store. Returns false when the address isn't a web link.
     @discardableResult
-    func addRegistryLink(_ text: String) -> Bool {
+    func addRegistryLink(_ text: String, name: String = "") -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
         let full = trimmed.contains("://") ? trimmed : "https://" + trimmed
         guard let url = URL(string: full), let host = url.host, host.contains("."),
               ["http", "https"].contains(url.scheme) else { return false }
-        let name = host.replacingOccurrences(of: "www.", with: "")
+        let typed = name.trimmingCharacters(in: .whitespaces)
+        let name = typed.isEmpty ? host.replacingOccurrences(of: "www.", with: "") : typed
         coupleChange { data in
             data.registryLinks = (data.registryLinks ?? []) + [RegistryLink(name: name, url: url.absoluteString)]
         }

@@ -73,35 +73,3 @@ struct MonogramCover: View {
     }
 }
 
-/// Countdown on the couple's Home, over their photo (Figma: O7 · Home "Countdown").
-struct CountdownTile: View {
-    let days: Int
-    let photo: Image
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Spacer(minLength: 0)
-            Text("\(days)")
-                .font(Typo.largeTitle)
-            Text("days until “I do”")
-                .font(Typo.footnote)
-        }
-        // Fixed ivory (Figma: ivory/100) so the text reads on the photo in both modes.
-        .foregroundStyle(Color(red: 1, green: 0.992, blue: 0.984))
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .padding(Space.md)
-        .background {
-            photo
-                .resizable()
-                .scaledToFill()
-                .overlay {
-                    LinearGradient(stops: [.init(color: .clear, location: 0.35),
-                                           .init(color: Color(red: 0.09, green: 0.12, blue: 0.14).opacity(0.78), location: 1)],
-                                   startPoint: .top, endPoint: .bottom)
-                }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(days) \(Format.noun(days, "day")) until the wedding")
-    }
-}

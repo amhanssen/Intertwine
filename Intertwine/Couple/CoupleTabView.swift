@@ -1,4 +1,3 @@
-import PhotosUI
 import SwiftUI
 
 enum CoupleTab: Hashable {
@@ -41,6 +40,7 @@ struct CoupleHomeView: View {
     @Environment(AppStore.self) private var store
     @Binding var selectedTab: CoupleTab
     @State private var editing: WeddingEvent?
+    @State private var confirmSignOut = false
 
     var body: some View {
         NavigationStack {
@@ -49,26 +49,23 @@ struct CoupleHomeView: View {
                     header
                     SyncProblemBanner()
                     atAGlance
+                    nextEvent
                     needsAttention
-                    if let next = store.nextPublishedEvent {
-                        VStack(alignment: .leading, spacing: Space.xs) {
-                            SectionTitle("Next event")
-                            NavigationLink(value: next.id) {
-                                coupleCard(for: next)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
+                    ThankYouSection()
+                    OtherStoresSection()
+                    more
                     Button("Preview as guest") { store.switchRole(to: .guest) }
                         .buttonStyle(.secondary)
+                    account
                 }
                 .screenStyle()
             }
+            .scrollDismissesKeyboard(.interactively)
             // Pull down to bring in new RSVPs and questions from the website.
             .refreshable { await store.sync() }
             .background(Palette.bgCanvas)
             .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: UUID.self) { CoupleEventDetailView(eventID: $0) }
+            .coupleDestinations()
             .fullScreenCover(item: $editing) { CreateEventFlow(event: $0) }
         }
     }
@@ -83,108 +80,174 @@ struct CoupleHomeView: View {
     }
 
     private var atAGlance: some View {
-        HStack(spacing: Space.sm) {
-            Group {
-                if let photo = store.wedding.photo {
-                    CountdownTile(days: store.daysUntilWedding, photo: photo)
-                        .contextMenu {
-                            Button("Remove photo", systemImage: "trash", role: .destructive) {
-                                store.setCouplePhoto(nil)
-                            }
-                        }
-                } else {
-                    StatTile(value: "\(store.daysUntilWedding)", label: "\(Format.noun(store.daysUntilWedding, "day")) until “I do”", large: true)
+        VStack(spacing: Space.sm) {
+            HeroCountdown()
+            HStack(spacing: Space.sm) {
+                Button { selectedTab = .guests } label: {
+                    StatTile(value: "\(store.data.guests.count)",
+                             label: "\(Format.noun(store.data.guests.count, "guest")) invited", large: true)
+                }
+                Button { selectedTab = .events } label: {
+                    StatTile(value: "\(store.publishedReplies)",
+                             label: "\(Format.noun(store.publishedReplies, "RSVP")) received", large: true)
                 }
             }
-            .overlay(alignment: .topTrailing) { CouplePhotoButton(hasPhoto: store.wedding.photo != nil) }
-            VStack(spacing: Space.sm) {
-                StatTile(value: "\(store.totalInvitedPeople)", label: "\(Format.noun(store.totalInvitedPeople, "guest")) invited")
-                StatTile(value: "\(store.totalReplies)", label: "\(Format.noun(store.totalReplies, "RSVP")) received")
+            .buttonStyle(.plain)
+            .frame(minHeight: 110)
+        }
+    }
+
+    @ViewBuilder
+    private var nextEvent: some View {
+        let next = store.publishedEvents.first { event in
+            event.day.map { Planning.daysUntil($0) >= 0 } ?? false
+        }
+        if let next, let day = next.day {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                SectionTitle("Your next event")
+                NavigationLink(value: next.id) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        if let photo = next.coverPhoto {
+                            PositionedPhoto(photo: photo, x: 50, y: 50)
+                                .frame(height: 220)
+                        }
+                        VStack(alignment: .leading, spacing: Space.xxs) {
+                            Text(countdown(Planning.daysUntil(day)))
+                                .font(Typo.footnote)
+                                .foregroundStyle(Palette.textSecondary)
+                            Text(next.name)
+                                .font(Typo.title2)
+                                .foregroundStyle(Palette.textPrimary)
+                            Text(Format.when(next))
+                                .font(Typo.headline)
+                                .foregroundStyle(Palette.textPrimary)
+                            Text(Format.venue(next))
+                                .font(Typo.subheadline)
+                                .foregroundStyle(Palette.textSecondary)
+                            Text(store.rsvpLine(next))
+                                .font(Typo.subheadline)
+                                .foregroundStyle(Palette.textSecondary)
+                                .padding(.top, Space.xs)
+                        }
+                        .multilineTextAlignment(.leading)
+                        .padding(Space.md)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .background(Palette.bgSurface)
+                    .clipShape(RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: Radius.lg, style: .continuous).strokeBorder(Palette.borderSubtle)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
         }
-        .frame(height: 176)
+    }
+
+    private func countdown(_ days: Int) -> String {
+        days == 0 ? "Today" : days == 1 ? "Tomorrow" : "In \(days) days"
+    }
+
+    /// One thing for the couple to do next.
+    private struct Attention: Identifiable {
+        enum Target { case event(UUID), questions, tab(CoupleTab), newEvent }
+        let id: String
+        let title: String
+        let subtitle: String
+        let target: Target
+    }
+
+    private var attention: [Attention] {
+        var list = store.draftEvents.map { event in
+            Attention(id: event.id.uuidString, title: "Finish \(event.name)",
+                      subtitle: event.isComplete ? "Ready to publish" : "Missing \(event.missingDetails.joined(separator: ", "))",
+                      target: .event(event.id))
+        }
+        let questions = store.unansweredQuestions.count
+        if questions > 0 {
+            list.append(Attention(id: "questions", title: "\(questions) guest \(Format.noun(questions, "question"))",
+                                  subtitle: "Answer so guests don’t have to text you", target: .questions))
+        }
+        let soon = store.tasksDueSoon
+        if !soon.isEmpty {
+            list.append(Attention(id: "todos", title: "\(soon.count) \(Format.noun(soon.count, "to-do")) due soon",
+                                  subtitle: soon.prefix(2).map(\.title).joined(separator: ", ") + (soon.count > 2 ? "…" : ""),
+                                  target: .tab(.planning)))
+        }
+        if store.data.guests.isEmpty {
+            list.append(Attention(id: "guests", title: "Add your guests",
+                                  subtitle: "Each guest gets a personal invite link", target: .tab(.guests)))
+        }
+        if store.data.events.isEmpty {
+            list.append(Attention(id: "events", title: "Add your first event",
+                                  subtitle: "Welcome party, ceremony, brunch…", target: .newEvent))
+        }
+        return list
     }
 
     private var needsAttention: some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
+        let list = attention
+        return VStack(alignment: .leading, spacing: Space.xs) {
             SectionTitle("Needs your attention")
-            RowGroup {
-                let drafts = store.draftEvents
-                let questions = store.unansweredQuestions
-                let soon = store.tasksDueSoon
-                if store.data.events.isEmpty {
-                    Button { editing = WeddingEvent() } label: {
-                        ListRow(title: "Add your first event",
-                                subtitle: "Start with the Welcome Party or the Wedding Day")
-                    }
-                    .buttonStyle(.plain)
-                } else if drafts.isEmpty && questions.isEmpty && soon.isEmpty {
-                    ListRow(title: "You’re all caught up", subtitle: "Nothing needs you right now", showsChevron: false)
+            if list.isEmpty {
+                Panel {
+                    Text("You’re all caught up.")
+                        .font(Typo.subheadline)
+                        .foregroundStyle(Palette.textSecondary)
                 }
-                ForEach(Array(drafts.enumerated()), id: \.element.id) { index, event in
-                    if index > 0 { RowDivider() }
-                    Button { editing = event } label: {
-                        ListRow(title: "Finish \(event.name)",
-                                subtitle: event.isComplete
-                                    ? "Ready to publish"
-                                    : "Missing \(event.missingDetails.joined(separator: ", "))")
+            } else {
+                RowGroup {
+                    ForEach(list) { item in
+                        if item.id != list.first?.id { RowDivider() }
+                        let row = ListRow(title: item.title, subtitle: item.subtitle)
+                        switch item.target {
+                        case .event(let id): NavigationLink(value: id) { row }
+                        case .questions: NavigationLink(value: HomePage.questions) { row }
+                        case .tab(let tab): Button { selectedTab = tab } label: { row }
+                        case .newEvent: Button { editing = WeddingEvent() } label: { row }
+                        }
                     }
-                    .buttonStyle(.plain)
                 }
-                if !questions.isEmpty {
-                    if !drafts.isEmpty { RowDivider() }
-                    Button { selectedTab = .guests } label: {
-                        ListRow(title: questions.count == 1 ? "1 guest question" : "\(questions.count) guest questions",
-                                subtitle: "Answer so guests don’t have to text you")
-                    }
-                    .buttonStyle(.plain)
-                }
-                if !soon.isEmpty {
-                    if store.data.events.isEmpty || !drafts.isEmpty || !questions.isEmpty { RowDivider() }
-                    Button { selectedTab = .planning } label: {
-                        ListRow(title: "\(soon.count) \(Format.noun(soon.count, "to-do")) due soon",
-                                subtitle: soon.prefix(2).map(\.title).joined(separator: " · "))
-                    }
-                    .buttonStyle(.plain)
-                }
+                .buttonStyle(.plain)
             }
         }
     }
 
-    private func coupleCard(for event: WeddingEvent) -> some View {
-        let counts = store.rsvpCounts(for: event)
-        return EventCard(title: event.name, date: Format.when(event), location: Format.venue(event),
-                         badge: .published,
-                         trailing: "\(counts.attending) attending · \(counts.pending) pending",
-                         photo: event.coverPhoto)
-    }
-}
-
-/// Small button on the countdown tile for adding or changing the photo of the couple.
-/// Long-press the tile to remove it.
-private struct CouplePhotoButton: View {
-    @Environment(AppStore.self) private var store
-    let hasPhoto: Bool
-    @State private var picked: PhotosPickerItem?
-
-    var body: some View {
-        PhotosPicker(selection: $picked, matching: .images) {
-            Image(systemName: hasPhoto ? "photo" : "photo.badge.plus")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Palette.iconPrimary)
-                .frame(width: 36, height: 36)
-                .background(Palette.bgSurface.opacity(0.9), in: Circle())
-        }
-        .padding(Space.xs)
-        .accessibilityLabel(hasPhoto ? "Change photo of you two" : "Add a photo of you two")
-        .onChange(of: picked) { _, item in
-            guard let item else { return }
-            Task {
-                if let data = try? await item.loadTransferable(type: Data.self),
-                   let name = PhotoStore.save(data) {
-                    store.setCouplePhoto(name)
+    private var more: some View {
+        let asked = store.data.questions.count
+        return VStack(alignment: .leading, spacing: Space.xs) {
+            SectionTitle("More")
+            RowGroup {
+                NavigationLink(value: HomePage.wedding) {
+                    ListRow(title: "Wedding details", subtitle: "Names, date, travel and your photo", systemImage: "heart")
                 }
-                picked = nil
+                RowDivider()
+                NavigationLink(value: HomePage.questions) {
+                    ListRow(title: "Guest questions",
+                            subtitle: asked == 0 ? "Nothing asked yet" : "\(asked) asked · \(store.unansweredQuestions.count) to answer",
+                            systemImage: "bubble.left")
+                }
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    @ViewBuilder
+    private var account: some View {
+        if store.isSyncing, let email = store.signedInEmail {
+            VStack(spacing: Space.xs) {
+                Text("Signed in as \(email)")
+                    .font(Typo.footnote)
+                    .foregroundStyle(Palette.textTertiary)
+                Button("Sign out") { confirmSignOut = true }
+                    .buttonStyle(.tertiary)
+            }
+            .frame(maxWidth: .infinity)
+            .confirmationDialog("Sign out?", isPresented: $confirmSignOut, titleVisibility: .visible) {
+                Button("Sign out", role: .destructive) { store.signOut() }
+            } message: {
+                Text("Your wedding stays saved in your account. Sign in again to open it on this phone.")
             }
         }
     }
@@ -195,79 +258,49 @@ private struct CouplePhotoButton: View {
 struct EventsView: View {
     @Environment(AppStore.self) private var store
     @State private var editing: WeddingEvent?
-    @State private var toDelete: WeddingEvent?
 
     var body: some View {
+        let count = store.data.events.count
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.xl) {
-                    ScreenHeader(title: "Events", subtitle: "Only published events are visible to guests.")
-                    Button {
-                        editing = WeddingEvent()
-                    } label: {
-                        Label("Add event", systemImage: "plus")
-                    }
-                    .buttonStyle(.primary)
-
-                    if !store.draftEvents.isEmpty {
-                        VStack(alignment: .leading, spacing: Space.xs) {
-                            SectionTitle("In progress")
-                            ForEach(store.draftEvents) { event in
-                                Button { editing = event } label: {
-                                    EventCard(title: event.name, date: Format.when(event),
-                                              location: Format.venue(event),
-                                              badge: event.isComplete ? .draft : .needsInfo,
-                                              trailing: "RSVPs open when published", photo: event.coverPhoto)
-                                }
-                                .buttonStyle(.plain)
-                                .contextMenu { deleteButton(event) }
-                            }
-                        }
-                    }
-
-                    VStack(alignment: .leading, spacing: Space.xs) {
-                        SectionTitle("Published")
-                        if store.publishedEvents.isEmpty {
-                            Text("Nothing published yet. Guests only see events after you publish them.")
+                    ScreenHeader(title: "Events",
+                                 subtitle: count == 0 ? "Every part of your wedding, in one place"
+                                    : "\(count) \(Format.noun(count, "event")) · \(store.publishedEvents.count) published")
+                    Button("Add an event") { editing = WeddingEvent() }
+                        .buttonStyle(.primary)
+                    if count == 0 {
+                        Panel {
+                            Text("No events yet. Add your welcome party, ceremony, brunch and anything else guests should know about.")
                                 .font(Typo.subheadline)
                                 .foregroundStyle(Palette.textSecondary)
                         }
-                        ForEach(store.publishedEvents) { event in
-                            let counts = store.rsvpCounts(for: event)
+                    }
+                    VStack(spacing: Space.sm) {
+                        ForEach(store.eventsByDate) { event in
                             NavigationLink(value: event.id) {
-                                EventCard(title: event.name, date: Format.when(event),
-                                          location: Format.venue(event), badge: .published,
-                                          trailing: "\(counts.attending) attending · \(counts.pending) pending",
-                                          photo: event.coverPhoto)
+                                EventCard(title: event.name, date: Format.when(event), location: Format.venue(event),
+                                          badge: event.status == .published ? .published : event.isComplete ? .draft : .needsInfo,
+                                          trailing: footer(event), photo: event.coverPhoto)
                             }
                             .buttonStyle(.plain)
-                            .contextMenu {
-                                Button("Unpublish", systemImage: "eye.slash") { store.unpublish(event.id) }
-                                deleteButton(event)
-                            }
                         }
                     }
                 }
                 .screenStyle()
             }
+            .refreshable { await store.sync() }
             .background(Palette.bgCanvas)
             .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: UUID.self) { CoupleEventDetailView(eventID: $0) }
+            .coupleDestinations()
             .fullScreenCover(item: $editing) { CreateEventFlow(event: $0) }
-            .confirmationDialog("Delete this event?", isPresented: Binding(
-                get: { toDelete != nil }, set: { if !$0 { toDelete = nil } }), titleVisibility: .visible) {
-                Button("Delete \(toDelete?.name ?? "event")", role: .destructive) {
-                    if let id = toDelete?.id { store.deleteEvent(id) }
-                    toDelete = nil
-                }
-            } message: {
-                Text("Guests will no longer see it, and its RSVPs will be removed.")
-            }
         }
     }
 
-    private func deleteButton(_ event: WeddingEvent) -> some View {
-        Button("Delete", systemImage: "trash", role: .destructive) { toDelete = event }
+    private func footer(_ event: WeddingEvent) -> String {
+        let missing = event.missingDetails.count
+        if event.status == .draft && missing > 0 { return "\(missing) \(Format.noun(missing, "detail")) missing" }
+        return store.rsvpLine(event)
     }
 }
 
@@ -275,9 +308,11 @@ struct EventsView: View {
 
 struct CoupleEventDetailView: View {
     @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
     let eventID: UUID
     @State private var editing: WeddingEvent?
     @State private var confirmingUnpublish = false
+    @State private var confirmingDelete = false
 
     var body: some View {
         Group {
@@ -285,19 +320,24 @@ struct CoupleEventDetailView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Space.xl) {
                         EventHeader(event: event)
-                        rsvpPanel(event)
+                        status(event)
+                        replies(event)
                         WherePanel(event: event)
                         DressCodePanel(event: event)
                         EventPlanningSection(eventID: event.id)
-                        Button("Edit event") { editing = event }
-                            .buttonStyle(.secondary)
-                        if event.status == .published {
-                            Button("Unpublish") { confirmingUnpublish = true }
+                        VStack(spacing: Space.xs) {
+                            if event.status == .published {
+                                Button("Hide from guests (back to draft)") { confirmingUnpublish = true }
+                                    .buttonStyle(.tertiary)
+                            }
+                            Button("Delete event", role: .destructive) { confirmingDelete = true }
                                 .buttonStyle(.tertiary)
                         }
                     }
                     .screenStyle()
                 }
+                .scrollDismissesKeyboard(.interactively)
+                .refreshable { await store.sync() }
             } else {
                 ContentUnavailableView("Event deleted", systemImage: "calendar.badge.exclamationmark")
             }
@@ -305,48 +345,71 @@ struct CoupleEventDetailView: View {
         .background(Palette.bgCanvas)
         .navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(item: $editing) { CreateEventFlow(event: $0) }
-        .confirmationDialog("Unpublish this event?", isPresented: $confirmingUnpublish, titleVisibility: .visible) {
-            Button("Unpublish") { store.unpublish(eventID) }
+        .confirmationDialog("Hide this event from guests?", isPresented: $confirmingUnpublish, titleVisibility: .visible) {
+            Button("Hide from guests") { store.unpublish(eventID) }
         } message: {
             Text("Guests won’t see it until you publish it again. Their replies are kept.")
         }
+        .confirmationDialog("Delete this event?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+            Button("Delete event", role: .destructive) {
+                dismiss()
+                store.deleteEvent(eventID)
+            }
+        } message: {
+            Text("Guests will no longer see it, and its RSVPs will be removed.")
+        }
     }
 
-    private func rsvpPanel(_ event: WeddingEvent) -> some View {
-        let counts = store.rsvpCounts(for: event)
-        let replies = store.data.rsvps.filter { $0.eventID == event.id }
-            .sorted { store.guestName($0.guestID) < store.guestName($1.guestID) }
-        return VStack(alignment: .leading, spacing: Space.xs) {
-            SectionTitle("RSVPs")
-            HStack(spacing: Space.sm) {
-                StatTile(value: "\(counts.attending)", label: "attending")
-                StatTile(value: "\(counts.declined)", label: "can’t go")
-                StatTile(value: "\(counts.pending)", label: "waiting")
+    private func status(_ event: WeddingEvent) -> some View {
+        VStack(spacing: Space.sm) {
+            if event.status == .published {
+                notice("Guests can see this event on their invite.", Palette.bgAccentSubtle, Palette.textPrimary)
+            } else if event.isComplete {
+                Button("Publish to guests") { store.publish(event) }
+                    .buttonStyle(.primary)
+            } else {
+                notice("Add the \(event.missingDetails.joined(separator: ", ")) before guests can see this event.",
+                       Palette.bgWarning, Palette.textWarning)
             }
-            .frame(height: 96)
-            if !replies.isEmpty {
+            Button("Edit event") { editing = event }
+                .buttonStyle(.secondary)
+        }
+    }
+
+    private func notice(_ text: String, _ background: Color, _ color: Color) -> some View {
+        Panel(background: background, bordered: false) {
+            Text(text)
+                .font(Typo.subheadline)
+                .foregroundStyle(color)
+        }
+    }
+
+    private func replies(_ event: WeddingEvent) -> some View {
+        let guests = store.data.guests.sorted { $0.name < $1.name }
+        return VStack(alignment: .leading, spacing: Space.xs) {
+            SectionTitle("Replies")
+            if !event.rsvpRequired {
+                hint("Guests don’t need to reply to this event.")
+            } else if guests.isEmpty {
+                hint("Add guests to start collecting replies.")
+            } else {
+                hint(store.rsvpLine(event) + (event.rsvpDeadline.map { " · due \(Format.dayShort($0))" } ?? ""))
                 RowGroup {
-                    ForEach(Array(replies.enumerated()), id: \.offset) { index, reply in
-                        if index > 0 { RowDivider() }
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(store.guestName(reply.guestID))
-                                    .font(Typo.headline)
-                                    .foregroundStyle(Palette.textPrimary)
-                                if !reply.note.isEmpty {
-                                    Text("“\(reply.note)”")
-                                        .font(Typo.subheadline)
-                                        .foregroundStyle(Palette.textSecondary)
-                                }
-                            }
-                            Spacer()
-                            StatusBadge(kind: reply.attending ? .attending : .declined)
+                    ForEach(guests) { guest in
+                        if guest.id != guests.first?.id { RowDivider() }
+                        NavigationLink(value: GuestRoute(id: guest.id)) {
+                            ReplyRow(title: guest.name, reply: store.rsvp(for: event.id, guestID: guest.id))
                         }
-                        .padding(.horizontal, Space.md)
-                        .padding(.vertical, Space.sm)
+                        .buttonStyle(.plain)
                     }
                 }
             }
         }
+    }
+
+    private func hint(_ text: String) -> some View {
+        Text(text)
+            .font(Typo.subheadline)
+            .foregroundStyle(Palette.textSecondary)
     }
 }

@@ -47,7 +47,7 @@ struct CoupleRegistryView: View {
                         }
                     }
 
-                    Button("Add a gift") { editing = RegistryItem(name: "", price: 0) }
+                    Button("Add a gift or fund") { editing = RegistryItem(name: "", price: 0) }
                         .buttonStyle(.primary)
 
                     RowGroup {
@@ -304,63 +304,17 @@ struct GiftAdvisorView: View {
 // MARK: - CR3 · Link a registry
 
 struct LinkRegistryView: View {
-    @Environment(AppStore.self) private var store
-    @Environment(\.openURL) private var openURL
-    @State private var address = ""
-    @State private var error: String?
-
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xl) {
-                ScreenHeader(title: "Link a registry",
-                             subtitle: "Guests see gifts from other stores next to your Intertwine registry.")
-                LabeledField(label: "Registry link", text: $address, placeholder: "https://",
-                             helper: "Paste the public link to your registry", error: error)
-                    .keyboardType(.URL)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .onChange(of: address) { error = nil }
-
-                if !store.registryLinks.isEmpty {
-                    VStack(alignment: .leading, spacing: Space.xs) {
-                        SectionTitle("Linked")
-                        RowGroup {
-                            ForEach(Array(store.registryLinks.enumerated()), id: \.element.id) { index, link in
-                                if index > 0 { RowDivider() }
-                                Button {
-                                    if let url = URL(string: link.url) { openURL(url) }
-                                } label: {
-                                    ListRow(title: link.name, subtitle: "Opens the store’s website")
-                                }
-                                .buttonStyle(.plain)
-                                .contextMenu {
-                                    Button("Remove link", systemImage: "trash", role: .destructive) {
-                                        store.deleteRegistryLink(link.id)
-                                    }
-                                }
-                            }
-                        }
-                        Text("Touch and hold a link to remove it.")
-                            .font(Typo.footnote)
-                            .foregroundStyle(Palette.textTertiary)
-                    }
-                }
+                ScreenHeader(title: "Link a registry")
+                OtherStoresSection()
             }
             .screenStyle()
         }
+        .scrollDismissesKeyboard(.interactively)
         .background(Palette.bgCanvas)
         .navigationBarTitleDisplayMode(.inline)
-        .pinnedFooter {
-            Button("Link registry") {
-                if store.addRegistryLink(address) {
-                    address = ""
-                } else {
-                    error = "That doesn’t look like a web address. It should start with https://"
-                }
-            }
-            .buttonStyle(.primary)
-            .disabled(address.trimmingCharacters(in: .whitespaces).isEmpty)
-        }
     }
 }
 
@@ -428,28 +382,10 @@ struct GiftsBoughtView: View {
 
     @ViewBuilder
     private func row(_ entry: Entry) -> some View {
-        let title = entry.item.isFund ? "\(entry.item.name) · \(Format.price(entry.gift?.amount ?? 0))" : entry.item.name
         if let gift = entry.gift {
-            let from = gift.guestID.map(store.guestName) ?? "A guest"
-            Button {
-                store.setThankYouSent(gift.id, !gift.thankYouSent)
-            } label: {
-                HStack(spacing: 0) {
-                    ListRow(title: title,
-                            subtitle: "From \(from) · \(Format.dayShort(gift.givenAt)) · \(gift.thankYouSent ? "Thank-you sent" : "Thank-you due")"
-                                + (gift.note.isEmpty ? "" : "\n“\(gift.note)”"),
-                            showsChevron: false)
-                    Image(systemName: gift.thankYouSent ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 22))
-                        .foregroundStyle(gift.thankYouSent ? Palette.textSuccess : Palette.iconInactive)
-                        .padding(.trailing, Space.md)
-                }
-            }
-            .buttonStyle(.plain)
-            .accessibilityValue(gift.thankYouSent ? "Thank-you sent" : "Thank-you due")
-            .accessibilityHint("Marks the thank-you note as sent or not sent")
+            ThankYouRow(gift: gift)
         } else {
-            ListRow(title: title, subtitle: "Marked bought by you", showsChevron: false)
+            ListRow(title: entry.item.name, subtitle: "Marked bought by you", showsChevron: false)
         }
     }
 }

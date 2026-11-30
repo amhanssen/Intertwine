@@ -34,7 +34,7 @@ struct PlanningView: View {
             let done = store.tasks.filter(\.done)
             SectionTitle("To-do")
             if !store.tasks.isEmpty {
-                Text("\(done.count) of \(store.tasks.count) done")
+                Text("\(done.count) of \(store.tasks.count) done\(done.count == store.tasks.count ? " · All done!" : "")")
                     .font(Typo.footnote)
                     .foregroundStyle(Palette.textSecondary)
             }
@@ -112,28 +112,38 @@ struct EventPlanningSection: View {
 
 private struct QuickAddTask: View {
     @Environment(AppStore.self) private var store
-    var eventID: UUID? = nil
     @State private var title = ""
+    @State private var due: Date?
+    @State private var eventID: UUID?
+    /// On an event's own page there's no event to choose.
+    private let fixedEvent: UUID?
+
+    init(eventID: UUID? = nil) {
+        fixedEvent = eventID
+        _eventID = State(initialValue: eventID)
+    }
 
     private var isEmpty: Bool { title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
-        HStack(spacing: Space.xs) {
-            FieldBox(label: "Add a to-do") {
-                TextField("e.g. Book the florist", text: $title)
-                    .submitLabel(.done)
-                    .onSubmit(add)
-                Button("Add", action: add)
-                    .font(Typo.headline)
-                    .disabled(isEmpty)
-            }
+        Panel {
+            LabeledField(label: "Add a to-do", text: $title, placeholder: "e.g. Book the florist")
+                .submitLabel(.done)
+                .onSubmit(add)
+            OptionalDateField(label: "Due date (optional)", date: $due, defaultValue: Date(), addTitle: "Add a due date")
+            if fixedEvent == nil && !store.data.events.isEmpty { EventField(eventID: $eventID) }
+            Button("Add to-do", action: add)
+                .buttonStyle(.secondary)
+                .disabled(isEmpty)
         }
     }
 
     private func add() {
         guard !isEmpty else { return }
-        store.saveTasks([PlanTask(title: title, eventID: eventID)])
+        store.saveTasks([PlanTask(title: title, due: due, eventID: eventID)])
         title = ""
+        due = nil
+        eventID = fixedEvent
     }
 }
 

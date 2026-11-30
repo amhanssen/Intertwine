@@ -149,9 +149,10 @@ struct FieldBox<Content: View>: View {
 
 // MARK: - Status badge (Figma: Status Badge)
 
-enum BadgeKind {
+enum BadgeKind: Equatable {
     case draft, published, needsInfo, issue
     case attending, declined, replyNeeded
+    case coming(Int), waiting
     case bought, noRSVP
 
     var label: String {
@@ -165,13 +166,15 @@ enum BadgeKind {
         case .attending: "Attending"
         case .declined: "Can’t go"
         case .replyNeeded: "Reply needed"
+        case .coming(let people): "Coming · \(people)"
+        case .waiting: "Waiting"
         }
     }
 
     var colors: (background: Color, foreground: Color) {
         switch self {
-        case .draft, .declined, .noRSVP: (Palette.bgAccentSubtle, Palette.textSecondary)
-        case .published, .attending, .bought: (Palette.bgSuccess, Palette.textSuccess)
+        case .draft, .declined, .noRSVP, .waiting: (Palette.bgAccentSubtle, Palette.textSecondary)
+        case .published, .attending, .bought, .coming: (Palette.bgSuccess, Palette.textSuccess)
         case .needsInfo, .replyNeeded: (Palette.bgWarning, Palette.textWarning)
         case .issue: (Palette.bgError, Palette.textError)
         }

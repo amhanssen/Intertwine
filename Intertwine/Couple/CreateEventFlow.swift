@@ -310,7 +310,8 @@ struct CreateEventFlow: View {
                     InfoLine(label: "Where", value: Format.venue(event))
                     InfoLine(label: "What to wear", value: event.dressCode)
                     InfoLine(label: "RSVP", value: rsvpSummary)
-                    InfoLine(label: "Who can see it", value: "All \(store.data.guests.count) invited guests")
+                    InfoLine(label: "Who can see it", value: store.data.guests.isEmpty ? "Guests you invite"
+                             : store.data.guests.count == 1 ? "Your 1 invited guest" : "All \(store.data.guests.count) invited guests")
                 }
             }
             if !event.isComplete {

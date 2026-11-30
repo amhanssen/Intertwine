@@ -290,6 +290,7 @@ struct SignInSheet: View {
     @State private var password = ""
     @State private var working = false
     @State private var message: String?
+    @State private var resetSent = false
 
     var body: some View {
         NavigationStack {
@@ -303,6 +304,16 @@ struct SignInSheet: View {
                         .autocorrectionDisabled()
                     LabeledField(label: "Password", text: $password, secure: true)
                         .textContentType(.password)
+                    Button("Forgot password?") { Task { await sendReset() } }
+                        .buttonStyle(.tertiary)
+                        .disabled(working)
+                    if resetSent {
+                        Panel(background: Palette.bgSuccess, bordered: false) {
+                            Text("If there’s an account for that email, a reset link is on its way. Check your inbox (and spam).")
+                                .font(Typo.subheadline)
+                                .foregroundStyle(Palette.textSuccess)
+                        }
+                    }
                     if let message {
                         Panel(background: Palette.bgWarning, bordered: false) {
                             Text(message)
@@ -322,6 +333,23 @@ struct SignInSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
+        }
+    }
+
+    private func sendReset() async {
+        message = nil
+        resetSent = false
+        guard email.contains("@") else {
+            message = "Type your email above first, then tap “Forgot password?” again."
+            return
+        }
+        working = true
+        defer { working = false }
+        do {
+            try await Auth.sendReset(email: email.trimmingCharacters(in: .whitespaces))
+            resetSent = true
+        } catch {
+            message = error.localizedDescription
         }
     }
 

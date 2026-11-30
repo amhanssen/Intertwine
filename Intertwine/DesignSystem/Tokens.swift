@@ -72,6 +72,7 @@ enum Typo {
     static let headingBold = "AlegreyaSans-Bold"
     static let headingMedium = "AlegreyaSans-Medium"
 
+    static var hero: Font { heading(headingBold, 48, .largeTitle) }
     static var largeTitle: Font { heading(headingBold, 34, .largeTitle) }
     static var title1: Font { heading(headingBold, 28, .title1) }
     static var title2: Font { heading(headingBold, 22, .title2) }

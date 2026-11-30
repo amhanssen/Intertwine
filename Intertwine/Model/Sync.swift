@@ -166,7 +166,11 @@ private struct WeddingRow: Codable {
         venue = w.venue
         hotel_info = w.hotelInfo
         parking_info = w.parkingInfo
-        photo_url = w.couplePhotoFileName.map { Supabase.photoURL($0, wedding: id) } ?? w.remotePhotoURL
+        photo_url = (w.couplePhotoFileName.map { Supabase.photoURL($0, wedding: id) } ?? w.remotePhotoURL).map {
+            // The website keeps the photo's position at the end of its address.
+            guard let x = w.photoPosX, let y = w.photoPosY else { return $0 }
+            return "\($0)#pos=\(Int(x)),\(Int(y))"
+        }
     }
 
     // Written out so a removed photo is sent as null rather than left unchanged.
@@ -189,9 +193,24 @@ private struct WeddingRow: Codable {
         w.venue = venue
         w.hotelInfo = hotel_info
         w.parkingInfo = parking_info
-        w.remotePhotoURL = remotePhoto(photo_url, localFile: local.couplePhotoFileName, weddingID: weddingID)
+        let (address, position) = splitPhoto(photo_url)
+        w.remotePhotoURL = remotePhoto(address, localFile: local.couplePhotoFileName, weddingID: weddingID)
+        w.photoPosX = position.map { Double($0.x) }
+        w.photoPosY = position.map { Double($0.y) }
+        // Changed or removed on the website: stop showing this phone's own copy.
+        if let file = local.couplePhotoFileName, address != Supabase.photoURL(file, wedding: weddingID) {
+            w.couplePhotoFileName = nil
+        }
         return w
     }
+}
+
+/// Splits "address#pos=50,30" into the address and the position.
+private func splitPhoto(_ url: String?) -> (address: String?, position: CGPoint?) {
+    guard let url, !url.isEmpty else { return (nil, nil) }
+    let parts = url.components(separatedBy: "#pos=")
+    let numbers = parts.count > 1 ? parts[1].split(separator: ",").compactMap { Double($0) } : []
+    return (parts[0], numbers.count == 2 ? CGPoint(x: numbers[0], y: numbers[1]) : nil)
 }
 
 /// A photo address from the database, unless it's the photo this phone already has.
@@ -277,7 +296,11 @@ private struct EventRow: Codable {
         e.rsvpRequired = rsvp_required
         e.rsvpDeadline = DB.day(rsvp_deadline)
         e.status = EventStatus(rawValue: status) ?? .draft
-        e.remotePhotoURL = remotePhoto(photo_url, localFile: local?.photoFileName, weddingID: weddingID)
+        let address = splitPhoto(photo_url).address
+        e.remotePhotoURL = remotePhoto(address, localFile: local?.photoFileName, weddingID: weddingID)
+        if let file = local?.photoFileName, address != Supabase.photoURL(file, wedding: weddingID) {
+            e.photoFileName = nil
+        }
         // Keep showing this phone's own copy of photos picked here.
         let files = Dictionary((local?.moodFiles ?? []).map { (Supabase.photoURL($0, wedding: weddingID), $0) },
                                uniquingKeysWith: { a, _ in a })

@@ -114,6 +114,13 @@ enum Auth {
                        userID: user.id, email: user.email ?? email)
     }
 
+    /// Emails a link for choosing a new password (on the couple website).
+    static func sendReset(email: String) async throws {
+        let page = Supabase.guestSite.appendingPathComponent("couple.html").absoluteString
+            .addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
+        _ = try await post("recover?redirect_to=\(page)", ["email": email])
+    }
+
     private static func post(_ path: String, _ body: [String: String]) async throws -> TokenResponse {
         var request = URLRequest(url: URL(string: "auth/v1/\(path)", relativeTo: Supabase.url)!)
         request.httpMethod = "POST"

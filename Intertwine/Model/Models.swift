@@ -21,6 +21,10 @@ struct Wedding: Codable, Hashable {
     var couplePhotoFileName: String? = nil
     /// The couple photo's web address when it was picked on another phone.
     var remotePhotoURL: String? = nil
+    /// Which part of the photo shows when it's cropped, in percent. Nil = not moved yet.
+    var photoPosX: Double? = nil
+    var photoPosY: Double? = nil
+    var photoPosition: CGPoint { CGPoint(x: photoPosX ?? 50, y: photoPosY ?? 30) }
     /// Rough guest count from onboarding, for registry price suggestions.
     var expectedGuests: Int? = nil
 }
