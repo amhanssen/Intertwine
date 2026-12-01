@@ -157,7 +157,7 @@ const pages = {
 
       ${due ? `
         <section class="panel accent" aria-label="RSVP needed">
-          <span class="title3">Please reply by ${dayShort(due.rsvpDeadline)}</span>
+          <span class="title3">${due.rsvpDeadline ? `Please reply by ${dayShort(due.rsvpDeadline)}` : "Please reply"}</span>
           <p class="subheadline">${esc(couple())} are waiting on your RSVP for ${waiting.length > 1 ? listNames(waiting) : `the ${esc(due.name)}`}.</p>
           <a class="button primary" href="${many ? "#/rsvp" : `#/rsvp/${due.id}`}">RSVP now</a>
         </section>` : ""}
@@ -234,7 +234,7 @@ const pages = {
           <a class="button secondary" href="#/rsvp/${id}">Change RSVP</a>
         </section>` : `
         <section class="panel">
-          <span class="title3">Please reply by ${dayShort(event.rsvpDeadline)}</span>
+          <span class="title3">${event.rsvpDeadline ? `Please reply by ${dayShort(event.rsvpDeadline)}` : "Please reply"}</span>
           <p class="subheadline secondary">You’re invited · RSVP required</p>
           <a class="button primary" href="#/rsvp/${id}">RSVP</a>
         </section>`) : ""}
