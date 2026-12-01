@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UIKit
 
 /// The app's single source of truth. Views read it from the environment and call its
 /// methods to make changes; every change is saved to disk right away.
@@ -581,6 +582,21 @@ final class AppStore {
         case failed(String)
     }
 
+    /// The saved sign-in has ended. The wedding stays on the phone until they sign in again.
+    private(set) var signInEnded = false
+
+    var needsSignIn: Bool { data.remoteWeddingID != nil && (session == nil || signInEnded) }
+
+    /// Changes that are only on this phone so far.
+    var hasUnsyncedChanges: Bool { data.remoteWeddingID != nil && data.needsUpload == true }
+
+    /// Whether the website knows this guest, so their invite link works.
+    func isOnline(_ guest: Guest) -> Bool {
+        guard data.remoteWeddingID != nil else { return false }
+        guard let synced = data.synced else { return data.needsUpload != true }
+        return synced.guests.contains { $0.id == guest.id && $0.inviteCode == guest.inviteCode }
+    }
+
     var isSyncing: Bool { data.remoteWeddingID != nil && session != nil }
     var signedInEmail: String? { session?.email }
 
@@ -612,7 +628,10 @@ final class AppStore {
             wedding: Wedding(coupleNames: "", date: Date(), venue: "", hotelInfo: "", parkingInfo: ""), account: nil)
         fresh.remoteWeddingID = weddingID
         let downloaded = try await Sync.download(into: fresh, weddingID: weddingID, as: REST(session: session))
-        change { $0 = downloaded }
+        change { data in
+            data = downloaded
+            data.synced = SyncedCopy(downloaded)
+        }
         removeUnusedPhotos()
         lastSynced = Date()
         switchRole(to: .couple)
@@ -624,12 +643,30 @@ final class AppStore {
         setSession(try await Auth.signIn(email: email, password: password))
     }
 
+    /// Signs in again after the sign-in ended, keeping the wedding on this phone and sending its
+    /// changes. Only the account the wedding belongs to can do this.
+    func signInAgain(email: String, password: String) async throws {
+        guard let weddingID = data.remoteWeddingID else { return }
+        while syncRunning { try await Task.sleep(for: .milliseconds(100)) }
+        let known = session
+        let fresh = try await Auth.signIn(email: known?.email ?? email, password: password)
+        var same = known?.userID == fresh.userID
+        if known == nil { same = try await Sync.owns(weddingID, as: REST(session: fresh)) }
+        guard data.remoteWeddingID == weddingID else { return }
+        guard same else {
+            throw SupabaseError.server("This wedding belongs to a different account. Nothing on this phone was changed.")
+        }
+        setSession(fresh)
+        await sync()
+    }
+
     /// Puts a wedding that so far lived only on this phone into the signed-in couple's account,
     /// and gives every guest a personal website link.
     func moveWeddingOnline() {
         guard session != nil, data.remoteWeddingID == nil else { return }
         coupleChange { data in
             data.remoteWeddingID = UUID()
+            data.synced = nil
             data.isDemo = false
             data.changedTaskIDs = data.tasks?.map(\.id)
             data.changedVendorIDs = data.vendors?.map(\.id)
@@ -704,20 +741,46 @@ final class AppStore {
 
     private func setSession(_ new: Session?) {
         session = new
+        signInEnded = false
         SessionStore.save(new)
     }
 
     /// Uploads the couple's changes, then downloads guests' RSVPs and questions.
     /// Safe to call any time; it does nothing for the demo or a phone-only wedding.
+    ///
+    /// Runs in its own task, with a little extra time from iOS, so leaving the app or the screen
+    /// can't stop it between renewing the sign-in and saving the new one.
     func sync() async {
-        guard !deletingAccount, let weddingID = data.remoteWeddingID, var session else { return }
+        var background = UIBackgroundTaskIdentifier.invalid
+        func end() {
+            guard background != .invalid else { return }
+            UIApplication.shared.endBackgroundTask(background)
+            background = .invalid
+        }
+        background = UIApplication.shared.beginBackgroundTask(withName: "Sync") { MainActor.assumeIsolated { end() } }
+        await Task { await runSync() }.value
+        end()
+    }
+
+    private func runSync() async {
+        guard !deletingAccount, let weddingID = data.remoteWeddingID else { return }
+        guard !needsSignIn, var session else {
+            syncState = .failed(SupabaseError.notSignedIn.errorDescription!)
+            return
+        }
         if syncRunning { syncAgain = true; return }
         syncRunning = true
         syncState = .syncing
         defer { syncRunning = false }
         do {
             if session.expiresAt < Date().addingTimeInterval(60) {
-                session = try await Auth.refresh(session)
+                let renewed = try await Auth.refresh(session)
+                // Signed out (or in again) meanwhile: leave that as it is.
+                guard self.session?.refreshToken == session.refreshToken else {
+                    syncState = .idle
+                    return
+                }
+                session = renewed
                 setSession(session)
             }
             let db = REST(session: session)
@@ -740,6 +803,7 @@ final class AppStore {
             if editCount == startCount {
                 change { data in
                     data = downloaded
+                    data.synced = SyncedCopy(downloaded)
                     data.needsUpload = false
                     data.deletedEventIDs = nil
                     data.deletedGuestIDs = nil
@@ -750,12 +814,17 @@ final class AppStore {
                 }
                 removeUnusedPhotos()
             } else {
+                if data.remoteWeddingID == weddingID {
+                    // What was just sent is what both sides have; only the newer edits are still to go.
+                    // (Compared with the snapshot, not the download: website changes stay theirs.)
+                    change { $0.synced = SyncedCopy(snapshot) }
+                }
                 syncAgain = true
             }
             syncState = .idle
             lastSynced = Date()
         } catch SupabaseError.notSignedIn {
-            setSession(nil)
+            if self.session?.accessToken == session.accessToken { signInEnded = true }
             syncState = .failed(SupabaseError.notSignedIn.errorDescription!)
         } catch {
             syncState = .failed(error.localizedDescription)
@@ -763,7 +832,7 @@ final class AppStore {
         if syncAgain {
             syncAgain = false
             syncRunning = false
-            await sync()
+            await runSync()
         }
     }
 }

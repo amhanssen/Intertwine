@@ -17,7 +17,9 @@ struct GuestDetailView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Space.xl) {
                         ScreenHeader(title: guest.name, subtitle: "Party of \(guest.partySize)")
-                        if store.isSyncing, let link = guest.inviteLink { invite(guest, link) }
+                        if store.data.remoteWeddingID != nil, let link = guest.inviteLink {
+                            if store.isOnline(guest) { invite(guest, link) } else { notOnlineYet }
+                        }
                         replies(guest)
                         details(guest)
                     }
@@ -44,6 +46,21 @@ struct GuestDetailView: View {
             }
         } message: {
             Text("Their invite link stops working, and their replies are deleted.")
+        }
+    }
+
+    /// Their link would open "We couldn't find your invite", so it isn't offered yet.
+    private var notOnlineYet: some View {
+        VStack(alignment: .leading, spacing: Space.md) {
+            Panel {
+                Text("Invite link not ready")
+                    .font(Typo.title3)
+                    .foregroundStyle(Palette.textPrimary)
+                Text("This guest is saved on your phone but hasn’t reached the website yet. Their link appears here once it works.")
+                    .font(Typo.subheadline)
+                    .foregroundStyle(Palette.textSecondary)
+            }
+            SyncProblemBanner()
         }
     }
 

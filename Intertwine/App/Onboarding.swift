@@ -85,6 +85,11 @@ struct OnboardingFlow: View {
                 // Someone came back here with their own wedding set up: don't lose it by accident.
                 Button("Back to \(store.wedding.coupleNames)") { store.switchRole(to: .couple) }
                     .buttonStyle(.primary)
+                if store.hasUnsyncedChanges {
+                    Text("This wedding has changes that aren’t online yet. Replacing it loses them.")
+                        .font(Typo.footnote)
+                        .foregroundStyle(Palette.textWarning)
+                }
                 Button("Set up a new wedding") { confirmStartOver = true }
                     .buttonStyle(.secondary)
             }

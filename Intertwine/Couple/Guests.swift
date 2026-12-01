@@ -74,7 +74,10 @@ struct GuestsView: View {
     private func progress(_ guest: Guest) -> String {
         let events = store.publishedEvents.filter(\.rsvpRequired)
         let replied = events.filter { store.rsvp(for: $0.id, guestID: guest.id) != nil }.count
-        if replied == 0 { return store.isSyncing ? "Invite link ready" : "No replies yet" }
+        if replied == 0 {
+            guard store.data.remoteWeddingID != nil else { return "No replies yet" }
+            return store.isOnline(guest) ? "Invite link ready" : "Not online yet"
+        }
         return replied == events.count ? "All replied" : "\(replied) of \(events.count) replied"
     }
 }

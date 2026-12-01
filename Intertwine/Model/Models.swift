@@ -218,6 +218,27 @@ struct Vendor: Identifiable, Codable, Hashable {
     var eventID: UUID? = nil
 }
 
+/// What the phone and the database last agreed on (see `AppData.synced`).
+struct SyncedCopy: Codable {
+    var wedding: Wedding
+    var events: [WeddingEvent]
+    var guests: [Guest]
+    var registry: [RegistryItem]
+    var links: [RegistryLink]
+    var updates: [WeddingUpdate]
+    var questions: [GuestQuestion]
+
+    init(_ data: AppData) {
+        wedding = data.wedding
+        events = data.events
+        guests = data.guests
+        registry = data.registry
+        links = data.registryLinks ?? []
+        updates = data.updates
+        questions = data.questions
+    }
+}
+
 /// Everything the app stores. Saved as one JSON file on the device.
 struct AppData: Codable {
     var wedding: Wedding
@@ -259,6 +280,9 @@ struct AppData: Codable {
     var deletedVendorIDs: [UUID]? = nil
     /// Events whose mood board changed on this phone.
     var changedMoodIDs: [UUID]? = nil
+    /// The couple's rows as the phone and the database last agreed on them. Only rows that differ
+    /// are uploaded, so old copies never undo website changes. Nil until the first sync.
+    var synced: SyncedCopy? = nil
     /// Photos already copied to the database, so each one is uploaded only once.
     var uploadedPhotos: [String]? = nil
 }

@@ -7,24 +7,33 @@ import Foundation
 /// which brings in guests' RSVPs, questions and gifts from the website. Photos the couple
 /// picks are copied to the "photos" storage bucket so the website can show them.
 enum Sync {
-    /// Uploads everything the couple owns. Adds or replaces rows by id; never deletes rows it
-    /// doesn't know about, so a partner's new events on another phone are safe.
+    /// Uploads what the couple changed since the last sync. Adds or replaces rows by id; never
+    /// deletes rows it doesn't know about, so a partner's new events on another phone are safe.
     /// Returns the photos it uploaded, so the next sync can skip them.
     static func upload(_ data: AppData, weddingID: UUID, as db: REST) async throws -> [String] {
-        try await db.upsert("weddings", [WeddingRow(data.wedding, id: weddingID, owner: db.session.userID)])
+        let old = data.synced
+        let owner = db.session.userID
+        try await db.upsert("weddings", try changed([WeddingRow(data.wedding, id: weddingID, owner: owner)],
+                                                    old.map { [WeddingRow($0.wedding, id: weddingID, owner: owner)] }))
         // Photos go up once the wedding exists (the storage rules check it), and before the
         // events that point to them.
         let uploaded = try await uploadPhotos(data, weddingID: weddingID, as: db)
-        try await db.upsert("events", data.events.map { EventRow($0, wedding: weddingID) })
-        try await db.upsert("guests", data.guests.map { GuestRow($0, wedding: weddingID) })
-        try await db.upsert("registry_items", data.registry.map { RegistryRow($0, wedding: weddingID) })
-        try await db.upsert("registry_links", (data.registryLinks ?? []).map { LinkRow($0, wedding: weddingID) })
-        try await db.upsert("updates", data.updates.map { UpdateRow($0, wedding: weddingID) })
+        try await db.upsert("events", try changed(data.events.map { EventRow($0, wedding: weddingID) },
+                                                  old?.events.map { EventRow($0, wedding: weddingID) }))
+        try await db.upsert("guests", try changed(data.guests.map { GuestRow($0, wedding: weddingID) },
+                                                  old?.guests.map { GuestRow($0, wedding: weddingID) }))
+        try await db.upsert("registry_items", try changed(data.registry.map { RegistryRow($0, wedding: weddingID) },
+                                                          old?.registry.map { RegistryRow($0, wedding: weddingID) }))
+        try await db.upsert("registry_links", try changed((data.registryLinks ?? []).map { LinkRow($0, wedding: weddingID) },
+                                                          old?.links.map { LinkRow($0, wedding: weddingID) }))
+        try await db.upsert("updates", try changed(data.updates.map { UpdateRow($0, wedding: weddingID) },
+                                                   old?.updates.map { UpdateRow($0, wedding: weddingID) }))
         let guestIDs = Set(data.guests.map(\.id))
         // Questions come from guests; the couple only adds answers.
-        try await db.upsert("questions", data.questions.filter { $0.answer != nil }.map {
-            QuestionRow($0, wedding: weddingID, guests: guestIDs)
-        })
+        func answers(_ list: [GuestQuestion]) -> [QuestionRow] {
+            list.filter { $0.answer != nil }.map { QuestionRow($0, wedding: weddingID, guests: guestIDs) }
+        }
+        try await db.upsert("questions", try changed(answers(data.questions), old.map { answers($0.questions) }))
         // Gifts come from guests too; the couple only ticks off thank-you notes. Sent one by
         // one so a gift a guest took back in the meantime isn't brought back.
         for id in data.changedGiftIDs ?? [] {
@@ -43,6 +52,15 @@ enum Sync {
         try await db.upsert("tasks", tasks.map { TaskRow($0, wedding: weddingID, events: eventIDs) })
         try await db.upsert("vendors", vendors.map { VendorRow($0, wedding: weddingID, events: eventIDs) })
         return uploaded
+    }
+
+    /// The rows that aren't exactly as last synced. All of them when nothing has synced yet.
+    private static func changed<T: Encodable>(_ rows: [T], _ old: [T]?) throws -> [T] {
+        guard let old else { return rows }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let known = Set(try old.map { try encoder.encode($0) })
+        return try rows.filter { try !known.contains(encoder.encode($0)) }
     }
 
     /// Copies photos picked on this phone to the database, skipping ones already there.
@@ -112,6 +130,11 @@ enum Sync {
     static func findWedding(as db: REST) async throws -> UUID? {
         let rows: [WeddingRow] = try await db.select("weddings", "owner_id=eq.\(db.session.userID.uuidString.lowercased())&order=created_at.desc&limit=1")
         return rows.first?.id
+    }
+
+    /// Whether this account can reach the wedding, for signing in again.
+    static func owns(_ weddingID: UUID, as db: REST) async throws -> Bool {
+        try await allWeddings(as: db).contains(weddingID)
     }
 
     /// Every wedding this account owns, for deleting the account.

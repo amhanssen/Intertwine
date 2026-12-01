@@ -248,11 +248,7 @@ struct CoupleHomeView: View {
             }
             .frame(maxWidth: .infinity)
             .sheet(isPresented: $deletingAccount) { DeleteAccountSheet() }
-            .confirmationDialog("Sign out?", isPresented: $confirmSignOut, titleVisibility: .visible) {
-                Button("Sign out", role: .destructive) { store.signOut() }
-            } message: {
-                Text("Your wedding stays saved in your account. Sign in again to open it on this phone.")
-            }
+            .signOutDialog(isPresented: $confirmSignOut)
         }
     }
 }

@@ -85,6 +85,7 @@ enum Auth {
         let message: String?
         let error_description: String?
         let error_code: String?
+        let error: String?
     }
 
     /// Creates the couple's account. Throws `needsEmailConfirmation` when Supabase wants the
@@ -121,6 +122,10 @@ enum Auth {
         _ = try await post("recover?redirect_to=\(page)", ["email": email])
     }
 
+    /// Supabase's codes for a sign-in that has ended and can't be renewed.
+    private static let endedCodes: Set<String> = ["refresh_token_not_found", "refresh_token_already_used", "session_not_found",
+                                                  "session_expired", "user_not_found", "invalid_grant"]
+
     private static func post(_ path: String, _ body: [String: String]) async throws -> TokenResponse {
         var request = URLRequest(url: URL(string: "auth/v1/\(path)", relativeTo: Supabase.url)!)
         request.httpMethod = "POST"
@@ -130,6 +135,9 @@ enum Auth {
         let (data, response) = try await REST.send(request)
         guard (200..<300).contains(response.statusCode) else {
             let error = try? JSONDecoder().decode(ErrorResponse.self, from: data)
+            if path.hasSuffix("grant_type=refresh_token"), let code = error?.error_code ?? error?.error, endedCodes.contains(code) {
+                throw SupabaseError.notSignedIn
+            }
             throw SupabaseError.server(friendly(error?.error_code, error?.msg ?? error?.message ?? error?.error_description))
         }
         return try JSONDecoder().decode(TokenResponse.self, from: data)
@@ -163,8 +171,14 @@ enum SessionStore {
 
     static func save(_ session: Session?) {
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrAccount as String: account]
+        guard let session else {
+            SecItemDelete(query as CFDictionary)
+            return
+        }
+        guard let data = try? JSONEncoder().encode(session) else { return }
+        // Replaced in place, so a saved sign-in is never missing in between.
+        if SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary) == errSecSuccess { return }
         SecItemDelete(query as CFDictionary)
-        guard let session, let data = try? JSONEncoder().encode(session) else { return }
         var add = query
         add[kSecValueData as String] = data
         add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock

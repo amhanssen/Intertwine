@@ -25,7 +25,7 @@ struct ProfileMenu: View {
                     Button("Delete account", systemImage: "trash", role: .destructive) { deletingAccount = true }
                 }
             }
-            if !store.isDemo && !store.isSyncing && store.role == .couple {
+            if !store.isDemo && store.data.remoteWeddingID == nil && store.role == .couple {
                 Button("Share with guests online", systemImage: "globe") { goingOnline = true }
             }
             Button("Back to start", systemImage: "arrow.uturn.backward") { store.switchRole(to: nil) }
@@ -51,11 +51,7 @@ struct ProfileMenu: View {
         .accessibilityLabel("Profile and settings")
         .sheet(isPresented: $goingOnline) { GoOnlineSheet() }
         .sheet(isPresented: $deletingAccount) { DeleteAccountSheet() }
-        .confirmationDialog("Sign out?", isPresented: $confirmSignOut, titleVisibility: .visible) {
-            Button("Sign out", role: .destructive) { store.signOut() }
-        } message: {
-            Text("Your wedding stays saved in your account. Sign in again to open it on this phone.")
-        }
+        .signOutDialog(isPresented: $confirmSignOut)
         .confirmationDialog("Reset the demo?", isPresented: $confirmReset, titleVisibility: .visible) {
             Button("Reset demo data", role: .destructive) { store.resetDemo() }
         } message: {
@@ -194,20 +190,129 @@ struct OptionalDateField: View {
 /// Shown on the couple's Home when the last sync didn't go through.
 struct SyncProblemBanner: View {
     @Environment(AppStore.self) private var store
+    @State private var signingIn = false
 
     var body: some View {
+        content
+            .sheet(isPresented: $signingIn) { SignInAgainSheet() }
+    }
+
+    @ViewBuilder
+    private var content: some View {
         if case .failed(let message) = store.syncState {
             Panel(background: Palette.bgWarning, bordered: false) {
                 Text(message)
                     .font(Typo.subheadline)
                     .foregroundStyle(Palette.textWarning)
-                if store.session != nil {
+                if store.needsSignIn {
+                    Button("Sign in again") { signingIn = true }
+                        .font(Typo.headline)
+                        .foregroundStyle(Palette.textWarning)
+                } else {
                     Button("Try again") { Task { await store.sync() } }
                         .font(Typo.headline)
                         .foregroundStyle(Palette.textWarning)
                 }
             }
         }
+    }
+}
+
+/// Signs back in to the same account without taking anything off this phone.
+struct SignInAgainSheet: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var email = ""
+    @State private var password = ""
+    @State private var working = false
+    @State private var message: String?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Space.lg) {
+                    ScreenHeader(title: "Sign in again",
+                                 subtitle: "Everything on this phone stays. Changes that haven’t reached the website are sent when you’re back in.")
+                    if let known = store.signedInEmail {
+                        Text("Signing in as \(known)")
+                            .font(Typo.subheadline)
+                            .foregroundStyle(Palette.textSecondary)
+                    } else {
+                        LabeledField(label: "Email", text: $email, placeholder: "mia@example.com")
+                            .textInputAutocapitalization(.never)
+                            .keyboardType(.emailAddress)
+                            .textContentType(.username)
+                            .autocorrectionDisabled()
+                    }
+                    LabeledField(label: "Password", text: $password, secure: true)
+                        .textContentType(.password)
+                    if let message {
+                        Panel(background: Palette.bgWarning, bordered: false) {
+                            Text(message)
+                                .font(Typo.subheadline)
+                                .foregroundStyle(Palette.textWarning)
+                        }
+                    }
+                }
+                .screenStyle()
+            }
+            .background(Palette.bgCanvas)
+            .pinnedFooter {
+                Button(working ? "Signing in…" : "Sign in") { Task { await signIn() } }
+                    .buttonStyle(.primary)
+                    .disabled(password.isEmpty || working || (store.signedInEmail == nil && !email.contains("@")))
+            }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(working) }
+            }
+        }
+        .interactiveDismissDisabled(working)
+    }
+
+    private func signIn() async {
+        working = true
+        defer { working = false }
+        message = nil
+        do {
+            try await store.signInAgain(email: email.trimmingCharacters(in: .whitespaces), password: password)
+            dismiss()
+        } catch SupabaseError.offline {
+            message = "You’re offline. Connect to the internet and try again. Everything is still on this phone."
+        } catch {
+            message = error.localizedDescription
+        }
+    }
+}
+
+/// Asks before signing out, and warns when that would lose changes the website doesn't have.
+struct SignOutDialog: ViewModifier {
+    @Environment(AppStore.self) private var store
+    @Binding var isPresented: Bool
+
+    func body(content: Content) -> some View {
+        let unsynced = store.hasUnsyncedChanges
+        content.alert(unsynced ? "Some changes are only on this phone" : "Sign out?",
+                      isPresented: $isPresented) {
+            if unsynced, !store.needsSignIn {
+                Button("Sync now") { Task { await store.sync() } }
+            }
+            Button(unsynced ? "Sign out and lose them" : "Sign out", role: .destructive) { store.signOut() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            if unsynced {
+                Text(store.needsSignIn
+                     ? "They haven’t reached the website. Signing out erases them. To keep them, cancel and use “Sign in again” on Home."
+                     : "They haven’t reached the website. Signing out erases them. To keep them, sync first.")
+            } else {
+                Text("Your wedding stays saved in your account. Sign in again to open it on this phone.")
+            }
+        }
+    }
+}
+
+extension View {
+    func signOutDialog(isPresented: Binding<Bool>) -> some View {
+        modifier(SignOutDialog(isPresented: isPresented))
     }
 }
 
