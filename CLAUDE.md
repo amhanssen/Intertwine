@@ -50,7 +50,7 @@ Supabase still emails a confirmation link on sign-up. She may turn off **Authent
 
 ## Next steps (in rough order)
 
-1. Before sharing on TestFlight: have one friend sign up, to see if Supabase's confirmation email reaches people outside her team. Then external testing with a public link (she has the text to paste). App Store (unlisted) later; that needs a privacy policy and a support page, which don't exist yet.
+1. A friend's sign-up worked on the couple website (reported by Amanda, Nov 30, 2026); Supabase limits emails per hour, so invite a few people at a time. Next: external testing with a public link (she has the text to paste). App Store (unlisted) later; that needs a privacy policy and a support page, which don't exist yet.
 2. Test deleting guests and registry items with her real account.
 3. Later: push notifications, the Elido font.
 
