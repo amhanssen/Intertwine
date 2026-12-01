@@ -46,11 +46,11 @@ Done and committed on `main`:
 
 **Account deletion (Nov 30, 2026):** built in the app (Home and the profile menu → **Delete account**, `DeleteAccountSheet`, `AppStore.deleteAccount`): password check, photos removed through Storage, then the `delete_account` database function. Build 0.1 (1) doesn't have it. The SQL has been run in Supabase. Tested live Nov 30, 2026 with a throwaway account in the simulator (one wedding, guest, draft event with photo): afterwards the invite link found nothing, the photo was gone and the app was back at the start screen. Failure cases were tested only against a fake server. Test with a throwaway account only. Not on the couple website.
 
-Supabase still emails a confirmation link on sign-up. She may turn off **Authentication → Sign In / Providers → Email → Confirm email** for easier demos.
+**Confirm email is off** in Supabase (seen in its public settings, Nov 30, 2026: `mailer_autoconfirm` is true), so new accounts sign in right away without proving they own the address. Password reset still needs email, and that hasn't been tested for people outside her Supabase team.
 
 ## Next steps (in rough order)
 
-1. A friend's sign-up worked on the couple website (reported by Amanda, Nov 30, 2026); Supabase limits emails per hour, so invite a few people at a time. Next: external testing with a public link (she has the text to paste). App Store (unlisted) later; that needs a privacy policy and a support page, which don't exist yet.
+1. A friend's sign-up worked on the couple website (reported by Amanda, Nov 30, 2026), but no email was involved because Confirm email is off. Test password reset with a friend. Next: external testing with a public link (she has the text to paste). App Store (unlisted) later; that needs a privacy policy and a support page, which don't exist yet.
 2. Test deleting guests and registry items with her real account.
 3. Later: push notifications, the Elido font.
 
