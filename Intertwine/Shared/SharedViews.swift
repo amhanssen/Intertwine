@@ -1,11 +1,8 @@
 import SwiftUI
 
-/// Profile button with demo actions, shown on both Home screens.
+/// Settings button (a gear) at the top right of both Home screens.
 struct ProfileMenu: View {
     @Environment(AppStore.self) private var store
-    let initials: String
-    /// Shown in place of the initials when set.
-    var photo: Image? = nil
     @State private var confirmReset = false
     @State private var confirmSignOut = false
     @State private var goingOnline = false
@@ -34,22 +31,12 @@ struct ProfileMenu: View {
                 Button("Reset demo data", systemImage: "arrow.counterclockwise", role: .destructive) { confirmReset = true }
             }
         } label: {
-            if let photo {
-                photo
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: 44, height: 44)
-                    .clipShape(Circle())
-                    .overlay { Circle().strokeBorder(Palette.borderSubtle, lineWidth: 2) }
-            } else {
-                Text(initials)
-                    .font(Typo.footnote.weight(.semibold))
-                    .foregroundStyle(Palette.textSecondary)
-                    .frame(width: 44, height: 44)
-                    .background(Palette.bgAccentSubtle, in: Circle())
-            }
+            SettingsIcon()
+                .foregroundStyle(Palette.textSecondary)
+                .frame(width: 44, height: 44)
+                .background(Palette.bgAccentSubtle, in: Circle())
         }
-        .accessibilityLabel("Profile and settings")
+        .accessibilityLabel("Settings")
         .sheet(isPresented: $goingOnline) { GoOnlineSheet() }
         .sheet(isPresented: $deletingAccount) { DeleteAccountSheet() }
         .signOutDialog(isPresented: $confirmSignOut)
@@ -58,6 +45,38 @@ struct ProfileMenu: View {
         } message: {
             Text("This puts back Mia & Ryan’s sample events, guests and RSVPs.")
         }
+    }
+}
+
+/// A gear with a heart in the middle.
+struct SettingsIcon: View {
+    var body: some View {
+        ZStack {
+            GearOutline()
+                .stroke(style: StrokeStyle(lineWidth: 1.7, lineJoin: .round))
+            Image(systemName: "heart.fill")
+                .font(.system(size: 9.5))
+                .offset(y: 0.5)
+        }
+        .frame(width: 24, height: 24)
+    }
+}
+
+private struct GearOutline: Shape {
+    func path(in rect: CGRect) -> Path {
+        let outer = min(rect.width, rect.height) / 2 - 1
+        let depth = outer * 0.2
+        var path = Path()
+        // Eight rounded teeth: the edge swings smoothly between the outer and inner radius.
+        for step in 0..<360 {
+            let angle = Double(step) * .pi / 180
+            let swing = tanh(2.4 * cos(8 * angle)) / tanh(2.4)
+            let radius = outer - depth / 2 * (1 - swing)
+            let point = CGPoint(x: rect.midX + radius * sin(angle), y: rect.midY - radius * cos(angle))
+            if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
+        }
+        path.closeSubpath()
+        return path
     }
 }
 

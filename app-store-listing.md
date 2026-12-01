@@ -104,14 +104,15 @@ For each type below, choose **App Functionality** only, linked to the person: **
 | Name | The couple's and guests' names, vendor contacts |
 | Email Address | The account email, vendor emails |
 | Phone Number | Vendor phone numbers |
+| Contacts | Names of guests picked from the phone's contacts |
 | Photos or Videos | Photos the couple chooses |
 | Other User Content | Events, RSVPs, questions, gift notes, to-dos, vendor notes |
 | User ID | The account ID |
 
-Two judgment calls to settle before you publish the answers. If either becomes a yes, the privacy file in the app has to change too, before build 3 is uploaded.
+Amanda's two choices (Dec 1, 2026), which the privacy file in the app matches from build 3:
 
-1. **Contacts:** guests' names can come from the phone's contacts. Only the names of people you choose are kept, so this draft counts them under Name.
-2. **Other Financial Info:** guests can say how much they're giving to a cash fund. No payment is taken, so this draft counts it under Other User Content.
+1. **Contacts: Yes.** Guests' names can come from the phone's contacts. Only the names of people the couple chooses are saved.
+2. **Other Financial Info: No.** Guests can say how much they're giving to a cash fund. No payment is taken and no card or bank details are saved, so it counts as Other User Content.
 
 ## Age rating
 
@@ -144,10 +145,10 @@ GUEST WEBSITE (sample wedding, safe to try)
 https://amandahanssen.com/Intertwine/?invite=demo-rosa
 
 ACCOUNT DELETION
-Tap the profile button at the top right of Home, then "Delete account". It is also at the bottom of Home. Deleting is permanent, so please leave this until last.
+Tap the gear at the top right of Home, then "Delete account". It is also at the bottom of Home. Deleting is permanent, so please leave this until last.
 
 PRIVACY POLICY
-Profile button, then "Privacy policy". It is also on the Create account screen.
+The gear at the top right of Home, then "Privacy policy". It is also on the Create account screen.
 
 PAYMENTS
 The app takes no payments and has no in-app purchases. Registry gifts and cash funds only record what a guest says they plan to give.

@@ -87,14 +87,6 @@ final class AppStore {
 
     var isDemo: Bool { data.isDemo != false }
 
-    /// "Mia & Ryan" → "M&R".
-    var coupleInitials: String {
-        data.wedding.coupleNames
-            .components(separatedBy: "&")
-            .compactMap { $0.trimmingCharacters(in: .whitespaces).first.map(String.init) }
-            .joined(separator: "&")
-    }
-
     func event(_ id: UUID) -> WeddingEvent? {
         data.events.first { $0.id == id }
     }

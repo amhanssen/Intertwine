@@ -112,7 +112,7 @@ struct OnboardingFlow: View {
                     Button("As a guest (Rosa)") { store.startDemo(as: .guest) }
                 } message: {
                     Text(store.isDemo
-                         ? "You can switch sides any time from the profile menu."
+                         ? "You can switch sides any time from settings at the top right of Home."
                          : "This replaces the wedding on this phone with the sample wedding.")
                 }
         }

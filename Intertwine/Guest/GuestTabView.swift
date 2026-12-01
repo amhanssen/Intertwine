@@ -78,7 +78,7 @@ struct GuestHomeView: View {
                     HStack(alignment: .center, spacing: Space.sm) {
                         ScreenHeader(title: "Welcome, \(store.firstName)",
                                      eyebrow: "\(store.wedding.coupleNames) · \(Format.dayLong(store.wedding.date))")
-                        ProfileMenu(initials: String(store.firstName.prefix(1)))
+                        ProfileMenu()
                     }
 
                     let owed = store.eventsNeedingMyReply

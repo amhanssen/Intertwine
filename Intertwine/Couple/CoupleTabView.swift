@@ -76,7 +76,7 @@ struct CoupleHomeView: View {
             ScreenHeader(title: store.wedding.coupleNames,
                          eyebrow: ([Format.dayLong(store.wedding.date), store.wedding.venue]
                                    .filter { !$0.isEmpty }.joined(separator: " · ")))
-            ProfileMenu(initials: store.coupleInitials, photo: store.wedding.photo)
+            ProfileMenu()
         }
     }
 
