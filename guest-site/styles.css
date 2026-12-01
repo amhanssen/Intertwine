@@ -206,6 +206,10 @@ span.thumb { display: grid; place-items: center; color: var(--text-secondary); }
 .button.tertiary { background: none; color: var(--text-secondary); }
 .button:disabled { background: var(--bg-disabled); color: var(--text-disabled); border-color: transparent; cursor: not-allowed; }
 
+.privacy-link {
+  align-self: center; display: inline-flex; align-items: center; min-height: 44px;
+  color: var(--text-secondary); text-decoration: underline;
+}
 .link-button {
   background: none; border: 0; padding: var(--space-xs) 0; cursor: pointer;
   color: var(--text-secondary); font-weight: 600; text-align: center; text-decoration: none;

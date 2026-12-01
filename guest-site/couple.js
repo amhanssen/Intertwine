@@ -243,7 +243,8 @@ function authPage(mode) {
     </form>
     ${signingUp ? "" : '<a class="link-button" href="#/forgot">Forgot password?</a>'}
     <a class="link-button" href="${signingUp ? "#/signin" : "#/signup"}">${signingUp ? "I already have an account" : "New here? Create an account"}</a>
-    <p class="footnote tertiary center">Guests don’t need an account. They open the personal link you send them.</p>`;
+    <p class="footnote tertiary center">Guests don’t need an account. They open the personal link you send them.</p>
+    <a class="privacy-link footnote" href="privacy.html" target="_blank" rel="noopener">Privacy policy</a>`;
 }
 
 function setupPage() {

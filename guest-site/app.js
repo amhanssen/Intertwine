@@ -543,6 +543,9 @@ function googleCalendarLink(event) {
   return `https://calendar.google.com/calendar/render?${params}`;
 }
 
+/** At the bottom of every page. Opens in a new tab so a half-filled form isn’t lost. */
+const privacyLink = '<a class="privacy-link footnote" href="privacy.html" target="_blank" rel="noopener">Privacy policy</a>';
+
 // ---------- Routing ----------
 
 const tabs = { home: "home", schedule: "schedule", event: "schedule", rsvp: "schedule", sent: "schedule", wear: "wear", details: "home", registry: "registry", gift: "registry", ask: "home" };
@@ -552,7 +555,7 @@ function render() {
   const [path, param] = location.hash.replace(/^#\/?/, "").split("/");
   const name = path || "home";
   const page = pages[name] ?? notFound;
-  main.innerHTML = page(param);
+  main.innerHTML = page(param) + privacyLink;
   showPinterest();
 
   const tab = tabs[name] ?? "home";
@@ -698,7 +701,7 @@ async function start() {
         <header class="stack center">
           <h1 class="title1">We couldn’t find your invite</h1>
           <p class="secondary">Check that you opened the whole link from the couple, or ask them to send it again.</p>
-        </header>`;
+        </header>${privacyLink}`;
       return;
     }
   } catch {
@@ -707,7 +710,7 @@ async function start() {
         <h1 class="title1">Something went wrong</h1>
         <p class="secondary">We couldn’t load the wedding. Check your connection and try again.</p>
       </header>
-      <button class="button primary" onclick="location.reload()">Try again</button>`;
+      <button class="button primary" onclick="location.reload()">Try again</button>${privacyLink}`;
     return;
   }
   window.addEventListener("hashchange", render);
