@@ -1,0 +1,168 @@
+# App Store page: draft
+
+Copy each block into App Store Connect. Anything in [brackets] is for you to fill in.
+
+## Name (limit 30)
+
+```
+Intertwine Weddings
+```
+
+## Subtitle (limit 30)
+
+```
+One wedding in one place
+```
+
+## Promotional text (limit 170)
+
+```
+Plan every wedding event in one place. Guests open their own link to RSVP, see the schedule and find out what to wear. They don’t need an app or an account.
+```
+
+## Description (limit 4000)
+
+```
+Intertwine keeps your whole wedding in one place, from the welcome party to the farewell brunch.
+
+You plan in the app. Each guest gets a personal link to your wedding website, where they can RSVP, see the schedule and find out what to wear. Guests don’t need an app or an account.
+
+EVENTS
+• Create each event with its date, place and dress code
+• Show guests what to wear with photos, a Pinterest board or a ready-made style
+• Keep an event as a draft until you’re ready to publish it
+
+GUESTS
+• Add guests yourself, choose them from your contacts or paste a list
+• Send each guest a personal link
+• See who’s coming to every event
+• Answer guests’ questions in one place
+
+REGISTRY
+• List gifts and cash funds, and link to your registries at other stores
+• Guests tell you what they’re giving, so nobody buys the same thing twice
+• Keep track of your thank-yous
+• Intertwine doesn’t take payments
+
+PLANNING
+• Keep a to-do list, or start with a ready-made checklist
+• Save your vendors and how to reach them
+• Only the two of you see your to-dos and vendors
+
+REMINDERS
+• Get a reminder the day before RSVPs are due and two hours before each event
+
+Sign in on our website with the same account to plan from a computer.
+
+Want to look around first? Try the demo with Mia & Ryan’s sample wedding. You don’t need an account.
+```
+
+## Keywords (limit 100)
+
+```
+rsvp,guest list,planner,wedding website,registry,invite,bride,groom,schedule,checklist,vendors
+```
+
+## Links
+
+Support URL:
+
+```
+https://amandahanssen.com/Intertwine/support.html
+```
+
+Privacy Policy URL:
+
+```
+https://amandahanssen.com/Intertwine/privacy.html
+```
+
+Marketing URL (optional):
+
+```
+https://amandahanssen.com/Intertwine/couple.html
+```
+
+## Other fields
+
+- **Primary category:** Lifestyle
+- **Secondary category:** Productivity
+- **Copyright:** 2026 Amanda Hanssen
+- **Version:** 1.0
+- **What's New:** not needed for the first version
+- **Price:** Free (your choice)
+
+## App privacy answers
+
+**Do you collect data from this app?** Yes.
+**Is any of it used for tracking?** No.
+
+For each type below, choose **App Functionality** only, linked to the person: **Yes**, tracking: **No**. These six match the privacy file inside the app.
+
+| Type | What it is in Intertwine |
+|---|---|
+| Name | The couple's and guests' names, vendor contacts |
+| Email Address | The account email, vendor emails |
+| Phone Number | Vendor phone numbers |
+| Photos or Videos | Photos the couple chooses |
+| Other User Content | Events, RSVPs, questions, gift notes, to-dos, vendor notes |
+| User ID | The account ID |
+
+Two judgment calls to settle before you publish the answers. If either becomes a yes, the privacy file in the app has to change too, before build 3 is uploaded.
+
+1. **Contacts:** guests' names can come from the phone's contacts. Only the names of people you choose are kept, so this draft counts them under Name.
+2. **Other Financial Info:** guests can say how much they're giving to a cash fund. No payment is taken, so this draft counts it under Other User Content.
+
+## Age rating
+
+Answer these from what the app really does. Suggested answers:
+
+- Violence, sexual content, profanity, drugs, gambling, contests, horror, medical topics: **None / No**
+- Unrestricted web access: **No** (links open outside the app)
+- Advertising: **No**
+- Messaging and user-made content: read Apple's definition on the page before answering. Guests write RSVP notes and questions on the website and the couple answers in the app. It is private to one wedding, and there is no public feed.
+- If Apple offers a higher rating than the one it works out, choose **13+**, because the privacy policy says accounts are for people 13 and older.
+
+## App Review information
+
+- **Sign-in required:** Yes
+- **User name and password:** [type the reviewer test account straight into App Store Connect. Don't save the password in this file; this project is public on GitHub]
+- **Contact name, phone, email:** [yours]
+
+Notes for the reviewer (limit 4000):
+
+```
+Intertwine helps a couple plan their wedding. Couples use the iPhone app or the website, and guests use a website through a personal link.
+
+TO SIGN IN
+On the first screen, tap "I already have an account" and use the login above. The account has a sample wedding with a guest and a published event.
+
+TO LOOK AROUND WITHOUT AN ACCOUNT
+On the first screen, tap "Try the demo", then "As the couple" or "As a guest (Rosa)". Nothing in the demo is sent online.
+
+GUEST WEBSITE (sample wedding, safe to try)
+https://amandahanssen.com/Intertwine/?invite=demo-rosa
+
+ACCOUNT DELETION
+Tap the profile button at the top right of Home, then "Delete account". It is also at the bottom of Home. Deleting is permanent, so please leave this until last.
+
+PRIVACY POLICY
+Profile button, then "Privacy policy". It is also on the Create account screen.
+
+PAYMENTS
+The app takes no payments and has no in-app purchases. Registry gifts and cash funds only record what a guest says they plan to give.
+
+PERMISSIONS
+Notifications are for reminders about RSVP dates and events, and are asked for when an event is first published.
+```
+
+## Screenshots
+
+App Store Connect shows the sizes it needs. Use the Mia & Ryan demo, with these captions if you design them in Figma:
+
+1. Home: "Your whole wedding, in one place"
+2. Events: "Every event, start to finish"
+3. Guests: "See who’s coming"
+4. What to Wear (guest view): "Guests know what to wear"
+5. Registry: "Gifts and cash funds together"
+6. Planning: "To-dos and vendors, just for you two"
