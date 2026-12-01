@@ -44,13 +44,13 @@ Done and committed on `main`:
 
 **Apple (Nov 30, 2026):** she has the paid Apple Developer Program on her personal Apple Account, team `79XL8TP8CQ`. App ID is `com.amandahanssen.intertwine` (was `edu.massart.intertwine`); the explicit ID is registered. The App Store Connect app is **Intertwine Weddings** (plain "Intertwine" was taken; app 6841235747, SKU `intertwine-ios`). **TestFlight works:** version 0.1 build 1 was uploaded Nov 30, 2026, and Amanda reported it installed and works on her iPhone. She is the only tester, in the internal group **Amanda** (automatic distribution). Each build lasts 90 days, so build 1 stops working around Feb 28, 2027. For the next one, raise `CURRENT_PROJECT_VERSION`, archive, then `xcodebuild -exportArchive` with method `app-store-connect`, destination `upload` (ask first). Added `PrivacyInfo.xcprivacy` (update it if the app collects new kinds of data) and the encryption answer.
 
-**Account deletion (Nov 30, 2026):** built in the app (Home and the profile menu → **Delete account**, `DeleteAccountSheet`, `AppStore.deleteAccount`): password check, photos removed through Storage, then the `delete_account` database function. Build 0.1 (1) doesn't have it. App logic tested only against a fake server; the SQL has **not been run yet** (Amanda runs it in the SQL Editor), and it's never been tried on a real account. Test with a throwaway account only. Not on the couple website.
+**Account deletion (Nov 30, 2026):** built in the app (Home and the profile menu → **Delete account**, `DeleteAccountSheet`, `AppStore.deleteAccount`): password check, photos removed through Storage, then the `delete_account` database function. Build 0.1 (1) doesn't have it. The SQL has been run in Supabase. Tested live Nov 30, 2026 with a throwaway account in the simulator (one wedding, guest, draft event with photo): afterwards the invite link found nothing, the photo was gone and the app was back at the start screen. Failure cases were tested only against a fake server. Test with a throwaway account only. Not on the couple website.
 
 Supabase still emails a confirmation link on sign-up. She may turn off **Authentication → Sign In / Providers → Email → Confirm email** for easier demos.
 
 ## Next steps (in rough order)
 
-1. Run `delete_account` from `supabase/schema.sql` in Supabase, then test deletion with a throwaway account before the next TestFlight build.
+1. Upload a new TestFlight build with account deletion (raise `CURRENT_PROJECT_VERSION`; ask first).
 2. Test deleting, to-dos, vendors and mood boards syncing with her real account.
 3. Test the couple website with her real account once it's published.
 4. Later: push notifications, the Elido font.
