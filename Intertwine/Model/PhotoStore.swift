@@ -84,6 +84,13 @@ enum PhotoStore {
         }
     }
 
+    /// Deletes every photo on this phone, when the account is deleted.
+    static func removeAll() {
+        try? FileManager.default.removeItem(at: folder)
+        try? FileManager.default.removeItem(at: remoteFolder)
+        cache.removeAllObjects()
+    }
+
     /// Deletes saved photos that no event uses any more (replaced, removed or reset). Photos from
     /// the last day are left alone: they may be in a form that isn't saved yet.
     static func removeUnused(keeping used: Set<String>) {

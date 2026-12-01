@@ -222,6 +222,44 @@ struct REST {
         }
     }
 
+    /// Deletes every photo in a wedding's folder of the "photos" bucket.
+    func deletePhotos(wedding: UUID) async throws {
+        let folder = wedding.uuidString.lowercased()
+        while true {
+            let listed = try await storage("POST", "object/list/photos",
+                                           try REST.encoder.encode(ListArguments(prefix: folder, limit: 100)))
+            let names = try REST.decoder.decode([StoredFile].self, from: listed).map { "\(folder)/\($0.name)" }
+            if names.isEmpty { return }
+            let removed = try await storage("DELETE", "object/photos", try REST.encoder.encode(["prefixes": names]))
+            // Nothing removed means the rules refused; stop rather than loop forever.
+            guard try !REST.decoder.decode([StoredFile].self, from: removed).isEmpty else {
+                throw SupabaseError.server("Couldn’t delete your photos.")
+            }
+        }
+    }
+
+    private struct ListArguments: Encodable {
+        let prefix: String
+        let limit: Int
+    }
+
+    private struct StoredFile: Decodable {
+        let name: String
+    }
+
+    private func storage(_ method: String, _ path: String, _ body: Data) async throws -> Data {
+        var request = URLRequest(url: URL(string: "storage/v1/\(path)", relativeTo: Supabase.url)!)
+        request.httpMethod = method
+        request.httpBody = body
+        request.setValue(Supabase.publishableKey, forHTTPHeaderField: "apikey")
+        request.setValue("Bearer \(session.accessToken)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let (data, response) = try await REST.send(request)
+        if response.statusCode == 401 { throw SupabaseError.notSignedIn }
+        guard (200..<300).contains(response.statusCode) else { throw SupabaseError.server("Couldn’t delete your photos.") }
+        return data
+    }
+
     private func request(_ method: String, _ path: String, body: Data? = nil, prefer: String? = nil) async throws -> (Data, HTTPURLResponse) {
         var request = URLRequest(url: URL(string: "rest/v1/\(path)", relativeTo: Supabase.url)!)
         request.httpMethod = method

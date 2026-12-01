@@ -9,6 +9,7 @@ struct ProfileMenu: View {
     @State private var confirmReset = false
     @State private var confirmSignOut = false
     @State private var goingOnline = false
+    @State private var deletingAccount = false
 
     var body: some View {
         Menu {
@@ -21,6 +22,7 @@ struct ProfileMenu: View {
                 Section("Signed in as \(email)") {
                     Button("Sync now", systemImage: "arrow.triangle.2.circlepath") { Task { await store.sync() } }
                     Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { confirmSignOut = true }
+                    Button("Delete account", systemImage: "trash", role: .destructive) { deletingAccount = true }
                 }
             }
             if !store.isDemo && !store.isSyncing && store.role == .couple {
@@ -48,6 +50,7 @@ struct ProfileMenu: View {
         }
         .accessibilityLabel("Profile and settings")
         .sheet(isPresented: $goingOnline) { GoOnlineSheet() }
+        .sheet(isPresented: $deletingAccount) { DeleteAccountSheet() }
         .confirmationDialog("Sign out?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Sign out", role: .destructive) { store.signOut() }
         } message: {
@@ -284,6 +287,74 @@ struct GoOnlineSheet: View {
         } catch SupabaseError.needsEmailConfirmation {
             waitingForConfirmation = true
             message = "We sent a link to \(address). Open it, then come back and tap “I’ve confirmed my email”."
+        } catch {
+            message = error.localizedDescription
+        }
+    }
+}
+
+/// Explains what deleting the account removes, checks the password and asks once more.
+struct DeleteAccountSheet: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var password = ""
+    @State private var working = false
+    @State private var confirming = false
+    @State private var message: String?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Space.lg) {
+                    ScreenHeader(title: "Delete account",
+                                 subtitle: "This deletes \(store.signedInEmail ?? "your account") and everything in it.")
+                    Panel(background: Palette.bgWarning, bordered: false) {
+                        Text("What gets deleted")
+                            .font(Typo.headline)
+                        Text("• Your wedding and every event\n• Guests, RSVPs and questions\n• Registry, gifts and thank-you notes\n• To-dos, vendors and photos")
+                            .font(Typo.subheadline)
+                        Text("Guests’ invite links will stop working. This can’t be undone.")
+                            .font(Typo.subheadline)
+                    }
+                    .foregroundStyle(Palette.textWarning)
+                    LabeledField(label: "Password", text: $password,
+                                 helper: "Enter your password to show it’s you", secure: true)
+                        .textContentType(.password)
+                    if let message {
+                        Text(message)
+                            .font(Typo.subheadline)
+                            .foregroundStyle(Palette.textError)
+                    }
+                }
+                .screenStyle()
+            }
+            .background(Palette.bgCanvas)
+            .pinnedFooter {
+                Button(working ? "Deleting…" : "Delete account") { confirming = true }
+                    .buttonStyle(.primary)
+                    .disabled(password.isEmpty || working)
+            }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }.disabled(working)
+                }
+            }
+            .confirmationDialog("Delete your account?", isPresented: $confirming, titleVisibility: .visible) {
+                Button("Delete forever", role: .destructive) { Task { await delete() } }
+            } message: {
+                Text("Your account, wedding and photos will be gone for good.")
+            }
+        }
+        .interactiveDismissDisabled(working)
+    }
+
+    private func delete() async {
+        working = true
+        message = nil
+        defer { working = false }
+        do {
+            try await store.deleteAccount(password: password)
+            dismiss()
         } catch {
             message = error.localizedDescription
         }

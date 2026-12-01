@@ -255,6 +255,21 @@ drop policy if exists "couple removes photos" on storage.objects;
 create policy "couple removes photos" on storage.objects for delete to authenticated
   using (bucket_id = 'photos' and owns_photo(name));
 
+-- ---------- Delete account ----------
+-- Deletes the signed-in couple's account. Their weddings, and everything in them, go with
+-- it ("on delete cascade"). It can only ever delete the account that calls it.
+-- The app removes the photos first, because files can't be deleted from SQL.
+-- Without really = true it changes nothing; the app uses that to check it's set up.
+create or replace function delete_account(really boolean default false) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then raise exception 'Not signed in'; end if;
+  if really is not true then return; end if;
+  delete from auth.users where id = auth.uid();
+end $$;
+revoke all on function delete_account(boolean) from public, anon;
+grant execute on function delete_account(boolean) to authenticated;
+
 -- ---------- Guests: the only things the website can do ----------
 
 -- Everything one guest needs, found by their invite code. Null if the code is wrong.

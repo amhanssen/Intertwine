@@ -41,6 +41,7 @@ struct CoupleHomeView: View {
     @Binding var selectedTab: CoupleTab
     @State private var editing: WeddingEvent?
     @State private var confirmSignOut = false
+    @State private var deletingAccount = false
 
     var body: some View {
         NavigationStack {
@@ -242,8 +243,11 @@ struct CoupleHomeView: View {
                     .foregroundStyle(Palette.textTertiary)
                 Button("Sign out") { confirmSignOut = true }
                     .buttonStyle(.tertiary)
+                Button("Delete account") { deletingAccount = true }
+                    .buttonStyle(.tertiary)
             }
             .frame(maxWidth: .infinity)
+            .sheet(isPresented: $deletingAccount) { DeleteAccountSheet() }
             .confirmationDialog("Sign out?", isPresented: $confirmSignOut, titleVisibility: .visible) {
                 Button("Sign out", role: .destructive) { store.signOut() }
             } message: {

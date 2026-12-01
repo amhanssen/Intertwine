@@ -114,6 +114,16 @@ enum Sync {
         return rows.first?.id
     }
 
+    /// Every wedding this account owns, for deleting the account.
+    static func allWeddings(as db: REST) async throws -> [UUID] {
+        let rows: [WeddingID] = try await db.select("weddings", "select=id&owner_id=eq.\(db.session.userID.uuidString.lowercased())")
+        return rows.map(\.id)
+    }
+
+    private struct WeddingID: Decodable {
+        let id: UUID
+    }
+
     private static func list(_ ids: [UUID]) -> String {
         ids.map { $0.uuidString.lowercased() }.joined(separator: ",")
     }

@@ -587,6 +587,7 @@ final class AppStore {
     @ObservationIgnored private var editCount = 0
     @ObservationIgnored private var syncRunning = false
     @ObservationIgnored private var syncAgain = false
+    @ObservationIgnored private var deletingAccount = false
 
     /// A couple's change: saved on the phone, then sent to the database.
     private func coupleChange(_ edit: (inout AppData) -> Void) {
@@ -647,6 +648,54 @@ final class AppStore {
         switchRole(to: nil)
     }
 
+    /// Deletes the account, its weddings and their photos for good, then clears this phone.
+    /// The password is checked first. If anything fails, the phone keeps its copy.
+    func deleteAccount(password: String) async throws {
+        guard let current = session, !deletingAccount else { return }
+        // No syncing from here on: an upload could put the wedding back.
+        deletingAccount = true
+        defer { deletingAccount = false }
+        while syncRunning { try await Task.sleep(for: .milliseconds(100)) }
+
+        let fresh: Session
+        do {
+            fresh = try await Auth.signIn(email: current.email, password: password)
+        } catch SupabaseError.offline {
+            throw SupabaseError.server("You’re offline. Connect to the internet and try again. Nothing was deleted.")
+        }
+        guard fresh.userID == current.userID else { throw SupabaseError.notSignedIn }
+        setSession(fresh)
+        let db = REST(session: fresh)
+
+        let weddings: [UUID]
+        do {
+            // Changes nothing: makes sure the last step is available before any photo is removed.
+            try await db.call("delete_account", ["really": false])
+            weddings = try await Sync.allWeddings(as: db)
+        } catch {
+            throw SupabaseError.server("Your account can’t be deleted right now. Nothing was deleted. Try again later.")
+        }
+
+        var askedToDelete = false
+        do {
+            for wedding in weddings { try await db.deletePhotos(wedding: wedding) }
+            askedToDelete = true
+            try await db.call("delete_account", ["really": true])
+        } catch {
+            // Photos may be gone online, so the next sync sends this phone's copies again.
+            change { data in
+                data.uploadedPhotos = nil
+                if data.remoteWeddingID != nil { data.needsUpload = true }
+            }
+            if askedToDelete, case SupabaseError.offline = error {
+                throw SupabaseError.server("The connection dropped before we heard back. Try again. If your password no longer works, your account is already deleted and you can sign out.")
+            }
+            throw SupabaseError.server("Your account wasn’t deleted, but some photos may have been removed. Try again.")
+        }
+        signOut()
+        PhotoStore.removeAll()
+    }
+
     private func signOutOfDatabase() {
         setSession(nil)
         syncState = .idle
@@ -661,7 +710,7 @@ final class AppStore {
     /// Uploads the couple's changes, then downloads guests' RSVPs and questions.
     /// Safe to call any time; it does nothing for the demo or a phone-only wedding.
     func sync() async {
-        guard let weddingID = data.remoteWeddingID, var session else { return }
+        guard !deletingAccount, let weddingID = data.remoteWeddingID, var session else { return }
         if syncRunning { syncAgain = true; return }
         syncRunning = true
         syncState = .syncing
