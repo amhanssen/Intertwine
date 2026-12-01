@@ -56,7 +56,7 @@ Done and committed on `main`:
 
 ## Next steps (in rough order)
 
-1. A friend's sign-up worked on the couple website (reported by Amanda, Nov 30, 2026), but no email was involved because Confirm email is off. Next: external testing with a public link (she has the text to paste). App Store (unlisted) later; that needs a privacy policy and a support page: they're `guest-site/privacy.html` and `support.html` (Dec 1, 2026). Support email: `reidlinmaedesigns@gmail.com` (Amanda's choice). She approved the wording. Still to do: link the policy inside the app (Apple requires it). Keep the policy true when data handling changes.
+1. A friend's sign-up worked on the couple website (reported by Amanda, Nov 30, 2026), but no email was involved because Confirm email is off. Next: external testing with a public link (she has the text to paste). App Store (unlisted) later; that needs a privacy policy and a support page: they're `guest-site/privacy.html` and `support.html` (Dec 1, 2026). Support email: `reidlinmaedesigns@gmail.com` (Amanda's choice). She approved the wording. The app links to the policy (Dec 1, 2026, for build 3) in the profile menu, on Create account and on Share with guests online; checked by screenshot only, the link has not been tapped. Keep the policy true when data handling changes.
 2. Test deleting guests and registry items with her real account.
 3. Later: push notifications, the Elido font.
 

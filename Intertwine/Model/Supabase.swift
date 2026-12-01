@@ -13,6 +13,9 @@ enum Supabase {
     /// The guest website. A guest's personal link adds `?invite=` and their code.
     static let guestSite = URL(string: "https://amhanssen.github.io/Intertwine/")!
 
+    /// The privacy policy on the website (Apple asks for a link to it inside the app).
+    static let privacyPolicy = URL(string: "https://amandahanssen.com/Intertwine/privacy.html")!
+
     static func inviteLink(for code: String) -> URL {
         var parts = URLComponents(url: guestSite, resolvingAgainstBaseURL: false)!
         parts.queryItems = [URLQueryItem(name: "invite", value: code)]

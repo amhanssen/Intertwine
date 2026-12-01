@@ -260,6 +260,20 @@ struct AccountFootnote: View {
     }
 }
 
+/// Opens the privacy policy in the browser.
+struct PrivacyLink: View {
+    var body: some View {
+        Link(destination: Supabase.privacyPolicy) {
+            Text("Privacy policy")
+                .font(Typo.footnote)
+                .underline()
+                .foregroundStyle(Palette.textSecondary)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+    }
+}
+
 private struct EmailField: View {
     @Binding var email: String
 
@@ -308,6 +322,7 @@ struct AccountStep: View {
                 }
                 .disabled(working)
                 AccountFootnote()
+                PrivacyLink()
             }
             .screenStyle()
         }

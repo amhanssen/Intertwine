@@ -28,6 +28,7 @@ struct ProfileMenu: View {
             if !store.isDemo && store.data.remoteWeddingID == nil && store.role == .couple {
                 Button("Share with guests online", systemImage: "globe") { goingOnline = true }
             }
+            Link(destination: Supabase.privacyPolicy) { Label("Privacy policy", systemImage: "hand.raised") }
             Button("Back to start", systemImage: "arrow.uturn.backward") { store.switchRole(to: nil) }
             if store.isDemo {
                 Button("Reset demo data", systemImage: "arrow.counterclockwise", role: .destructive) { confirmReset = true }
@@ -354,6 +355,7 @@ struct GoOnlineSheet: View {
                                 .foregroundStyle(waitingForConfirmation ? Palette.textPrimary : Palette.textWarning)
                         }
                     }
+                    PrivacyLink()
                 }
                 .screenStyle()
             }
