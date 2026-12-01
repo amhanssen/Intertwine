@@ -227,9 +227,10 @@ span.thumb { display: grid; place-items: center; color: var(--text-secondary); }
 }
 .field textarea { min-height: 96px; resize: vertical; }
 /* iPhone Safari draws date and time boxes wider than the page and centres the text. */
-.field input[type="date"], .field input[type="time"] {
+@media (pointer: coarse) { .field input[type="date"] {
   -webkit-appearance: none; appearance: none; display: block; min-width: 0; text-align: left;
-}
+} }
+.field input[type="date"] { cursor: pointer; }
 .field input::-webkit-date-and-time-value { text-align: left; }
 /* Photo pickers: a soft pill button instead of the plain "Choose File" one. */
 .field input[type="file"] { padding: var(--space-sm); font-size: 15px; color: var(--text-secondary); cursor: pointer; }

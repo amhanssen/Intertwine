@@ -75,6 +75,23 @@ const field = (id, label, input, helper = "") => `
     ${helper ? `<span class="helper">${helper}</span>` : ""}
   </div>`;
 
+/** A list of times to choose from (every 15 minutes, plus the event's own time if it's in between). */
+function timeSelect(id, saved) {
+  const value = saved?.slice(0, 5) ?? "";
+  const times = Array.from({ length: 96 }, (_, i) => {
+    const m = (i * 15 + 360) % 1440; // the list starts at 6 AM
+    return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  });
+  if (value && !times.includes(value)) times.push(value);
+  const fromSix = (t) => (Number(t.slice(0, 2)) + 18) % 24 * 60 + Number(t.slice(3));
+  times.sort((a, b) => fromSix(a) - fromSix(b));
+  const label = (t) => `${Number(t.slice(0, 2)) % 12 || 12}:${t.slice(3)} ${Number(t.slice(0, 2)) < 12 ? "AM" : "PM"}`;
+  return `<select id="${id}" name="${id}">
+    <option value="" ${value ? "" : "selected"}>Choose a time</option>
+    ${times.map((t) => `<option value="${t}" ${t === value ? "selected" : ""}>${label(t)}</option>`).join("")}
+  </select>`;
+}
+
 // Phones that let a website open the contact list (Chrome on Android; iPhone once its setting is on).
 const canPickContacts = "contacts" in navigator && "select" in navigator.contacts;
 const isIPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
@@ -899,7 +916,7 @@ const pages = {
       <div class="step-top">
         <a class="back" href="${isNew ? "#/events" : `#/event/${e.id}`}" data-when="1">${icon(icons.back, 20)}Cancel</a>
         <button class="back" type="button" data-action="step" data-to="back" data-when="2 3 4 5" hidden>${icon(icons.back, 20)}Back</button>
-        ${statusBadge(e)}
+        ${published ? statusBadge(e) : '<button class="button secondary small" type="submit" form="event-form" value="draft">Save draft</button>'}
       </div>
       <header class="stack-sm">
         <p class="footnote secondary">${isNew ? "New event" : esc(e.name)}</p>
@@ -921,8 +938,8 @@ const pages = {
         <fieldset class="stack-lg" data-step="2" hidden>
           ${field("day", "Date", `<input id="day" name="day" type="date" value="${esc(e.day)}">`)}
           <div class="two-up">
-            ${field("start", "Start time", `<input id="start" name="start" type="time" value="${esc(e.start_time?.slice(0, 5))}">`)}
-            ${field("end", "End time (optional)", `<input id="end" name="end" type="time" value="${esc(e.end_time?.slice(0, 5))}">`)}
+            ${field("start", "Start time", timeSelect("start", e.start_time))}
+            ${field("end", "End time (optional)", timeSelect("end", e.end_time))}
           </div>
           ${field("venue", "Venue", `<input id="venue" name="venue" value="${esc(e.venue)}" placeholder="e.g. Seaport Hotel">`)}
           ${field("directions", "Directions for guests (optional)", `<textarea id="directions" name="directions" placeholder="Use the main entrance and follow the signs.">${esc(e.directions)}</textarea>`, "Tell guests which door or room to look for")}
@@ -1314,6 +1331,9 @@ function showError(near, error) {
 /** Disables a form's button and shows progress while something saves. */
 async function busy(form, label, work) {
   const button = form.querySelector("button[type=submit]");
+  // The event steps also have a Save draft button at the top, outside the form.
+  const outside = [...form.elements].filter((el) => el.type === "submit" && !form.contains(el));
+  outside.forEach((el) => { el.disabled = true; });
   const original = button.innerHTML;
   button.disabled = true;
   button.textContent = label;
@@ -1322,6 +1342,7 @@ async function busy(form, label, work) {
     return true;
   } catch (error) {
     button.disabled = false;
+    outside.forEach((el) => { el.disabled = false; });
     button.innerHTML = original;
     showError(form, error);
     return false;
@@ -1632,6 +1653,12 @@ main.addEventListener("input", ({ target }) => {
     const link = boardFromName(form.querySelector("#pin-user").value, form.querySelector("#pin-board").value);
     if (link) { form.elements.board.value = link; boardChanged(form); }
   }
+});
+
+// Clicking anywhere in a date box opens the calendar, not just its small icon.
+main.addEventListener("click", ({ target }) => {
+  if (target.type !== "date") return;
+  try { target.showPicker(); } catch { /* older browsers: type the date, or use the icon */ }
 });
 
 main.addEventListener("click", async (e) => {
