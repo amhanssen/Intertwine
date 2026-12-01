@@ -382,6 +382,12 @@ private struct VendorEditor: View {
                         Button("Remove vendor", role: .destructive) { confirmingDelete = true }
                             .buttonStyle(.tertiary)
                             .foregroundStyle(Palette.textError)
+                            .confirmationDialog("Remove this vendor and their details?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+                                Button("Remove", role: .destructive) {
+                                    store.deleteVendor(vendor.id)
+                                    dismiss()
+                                }
+                            }
                     }
                 }
                 .screenStyle()
@@ -397,12 +403,6 @@ private struct VendorEditor: View {
                         dismiss()
                     }
                     .disabled(vendor.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-            }
-            .confirmationDialog("Remove this vendor and their details?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-                Button("Remove", role: .destructive) {
-                    store.deleteVendor(vendor.id)
-                    dismiss()
                 }
             }
         }

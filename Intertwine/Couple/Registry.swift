@@ -178,6 +178,14 @@ struct RegistryItemEditor: View {
                         Button("Remove from registry", role: .destructive) { confirmingDelete = true }
                             .buttonStyle(.tertiary)
                             .foregroundStyle(Palette.textError)
+                            .confirmationDialog("Remove \(item.name)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+                                Button("Remove", role: .destructive) {
+                                    store.deleteRegistryItem(item.id)
+                                    dismiss()
+                                }
+                            } message: {
+                                Text("Guests won’t see it any more. Anything guests already gave stays with them.")
+                            }
                     }
                 }
                 .screenStyle()
@@ -196,14 +204,6 @@ struct RegistryItemEditor: View {
                     .disabled(item.name.trimmingCharacters(in: .whitespaces).isEmpty
                               || (!item.link.isEmpty && item.linkURL == nil))
                 }
-            }
-            .confirmationDialog("Remove \(item.name)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-                Button("Remove", role: .destructive) {
-                    store.deleteRegistryItem(item.id)
-                    dismiss()
-                }
-            } message: {
-                Text("Guests won’t see it any more. Anything guests already gave stays with them.")
             }
         }
     }

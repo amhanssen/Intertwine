@@ -329,9 +329,22 @@ struct CoupleEventDetailView: View {
                             if event.status == .published {
                                 Button("Hide from guests (back to draft)") { confirmingUnpublish = true }
                                     .buttonStyle(.tertiary)
+                                    .confirmationDialog("Hide this event from guests?", isPresented: $confirmingUnpublish, titleVisibility: .visible) {
+                                        Button("Hide from guests") { store.unpublish(eventID) }
+                                    } message: {
+                                        Text("Guests won’t see it until you publish it again. Their replies are kept.")
+                                    }
                             }
                             Button("Delete event", role: .destructive) { confirmingDelete = true }
                                 .buttonStyle(.tertiary)
+                                .confirmationDialog("Delete this event?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+                                    Button("Delete event", role: .destructive) {
+                                        dismiss()
+                                        store.deleteEvent(eventID)
+                                    }
+                                } message: {
+                                    Text("Guests will no longer see it, and its RSVPs will be removed.")
+                                }
                         }
                     }
                     .screenStyle()
@@ -345,19 +358,6 @@ struct CoupleEventDetailView: View {
         .background(Palette.bgCanvas)
         .navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(item: $editing) { CreateEventFlow(event: $0) }
-        .confirmationDialog("Hide this event from guests?", isPresented: $confirmingUnpublish, titleVisibility: .visible) {
-            Button("Hide from guests") { store.unpublish(eventID) }
-        } message: {
-            Text("Guests won’t see it until you publish it again. Their replies are kept.")
-        }
-        .confirmationDialog("Delete this event?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-            Button("Delete event", role: .destructive) {
-                dismiss()
-                store.deleteEvent(eventID)
-            }
-        } message: {
-            Text("Guests will no longer see it, and its RSVPs will be removed.")
-        }
     }
 
     private func status(_ event: WeddingEvent) -> some View {

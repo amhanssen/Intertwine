@@ -440,16 +440,16 @@ struct DeleteAccountSheet: View {
                 Button(working ? "Deleting…" : "Delete account") { confirming = true }
                     .buttonStyle(.primary)
                     .disabled(password.isEmpty || working)
+                    .confirmationDialog("Delete your account?", isPresented: $confirming, titleVisibility: .visible) {
+                        Button("Delete forever", role: .destructive) { Task { await delete() } }
+                    } message: {
+                        Text("Your account, wedding and photos will be gone for good.")
+                    }
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }.disabled(working)
                 }
-            }
-            .confirmationDialog("Delete your account?", isPresented: $confirming, titleVisibility: .visible) {
-                Button("Delete forever", role: .destructive) { Task { await delete() } }
-            } message: {
-                Text("Your account, wedding and photos will be gone for good.")
             }
         }
         .interactiveDismissDisabled(working)

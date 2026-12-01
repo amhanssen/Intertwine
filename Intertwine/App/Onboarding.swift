@@ -92,6 +92,14 @@ struct OnboardingFlow: View {
                 }
                 Button("Set up a new wedding") { confirmStartOver = true }
                     .buttonStyle(.secondary)
+                    .confirmationDialog("Set up a new wedding?", isPresented: $confirmStartOver, titleVisibility: .visible) {
+                        Button("Start over", role: .destructive) {
+                            draft = OnboardingDraft()
+                            path.append(.role)
+                        }
+                    } message: {
+                        Text("When you finish, it replaces \(store.wedding.coupleNames)’s wedding on this phone.")
+                    }
             }
             if store.isDemo {
                 Button("I already have an account") { signingIn = true }
@@ -99,24 +107,16 @@ struct OnboardingFlow: View {
             }
             Button("Try the demo") { confirmDemo = true }
                 .buttonStyle(.tertiary)
+                .confirmationDialog("Try Mia & Ryan’s sample wedding", isPresented: $confirmDemo, titleVisibility: .visible) {
+                    Button("As the couple") { store.startDemo(as: .couple) }
+                    Button("As a guest (Rosa)") { store.startDemo(as: .guest) }
+                } message: {
+                    Text(store.isDemo
+                         ? "You can switch sides any time from the profile menu."
+                         : "This replaces the wedding on this phone with the sample wedding.")
+                }
         }
         .toolbar(.hidden, for: .navigationBar)
-        .confirmationDialog("Set up a new wedding?", isPresented: $confirmStartOver, titleVisibility: .visible) {
-            Button("Start over", role: .destructive) {
-                draft = OnboardingDraft()
-                path.append(.role)
-            }
-        } message: {
-            Text("When you finish, it replaces \(store.wedding.coupleNames)’s wedding on this phone.")
-        }
-        .confirmationDialog("Try Mia & Ryan’s sample wedding", isPresented: $confirmDemo, titleVisibility: .visible) {
-            Button("As the couple") { store.startDemo(as: .couple) }
-            Button("As a guest (Rosa)") { store.startDemo(as: .guest) }
-        } message: {
-            Text(store.isDemo
-                 ? "You can switch sides any time from the profile menu."
-                 : "This replaces the wedding on this phone with the sample wedding.")
-        }
     }
 }
 

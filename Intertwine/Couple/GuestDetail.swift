@@ -39,14 +39,6 @@ struct GuestDetailView: View {
         }
         .background(Palette.bgCanvas)
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog("Remove this guest?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-            Button("Remove", role: .destructive) {
-                dismiss()
-                store.deleteGuest(guestID)
-            }
-        } message: {
-            Text("Their invite link stops working, and their replies are deleted.")
-        }
     }
 
     /// Their link would open "We couldn't find your invite", so it isn't offered yet.
@@ -129,6 +121,14 @@ struct GuestDetailView: View {
                 .disabled(trimmed.isEmpty || (trimmed == guest.name && party == guest.partySize))
             Button("Remove guest", role: .destructive) { confirmingDelete = true }
                 .buttonStyle(.tertiary)
+                .confirmationDialog("Remove this guest?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+                    Button("Remove", role: .destructive) {
+                        dismiss()
+                        store.deleteGuest(guestID)
+                    }
+                } message: {
+                    Text("Their invite link stops working, and their replies are deleted.")
+                }
         }
     }
 }
