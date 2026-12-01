@@ -48,7 +48,7 @@ Done and committed on `main`:
 
 **Account deletion (Nov 30, 2026):** built in the app (Home and the profile menu → **Delete account**, `DeleteAccountSheet`, `AppStore.deleteAccount`): password check, photos removed through Storage, then the `delete_account` database function. Build 0.1 (1) doesn't have it. The SQL has been run in Supabase. Tested live Nov 30, 2026 with a throwaway account in the simulator (one wedding, guest, draft event with photo): afterwards the invite link found nothing, the photo was gone and the app was back at the start screen. Failure cases were tested only against a fake server. Test with a throwaway account only. Not on the couple website.
 
-**Confirm email is off** in Supabase (seen in its public settings, Nov 30, 2026: `mailer_autoconfirm` is true), so new accounts sign in right away without proving they own the address. Password reset still needs email, and that hasn't been tested for people outside her Supabase team.
+**Confirm email is off** in Supabase (seen in its public settings, Nov 30, 2026: `mailer_autoconfirm` is true), so new accounts sign in right away without proving they own the address. Password reset works (reported by Amanda, Dec 1, 2026; she didn't say whose account it was tested with).
 
 **Build 3 fixes (written Nov 30, 2026, not uploaded; build number still 2):** Amanda's phone got "Invalid Refresh Token: Refresh Token Not Found", and a guest added from Contacts stayed only on the phone, so that link said "We couldn't find your invite". Recovered by adding the guest on the website and signing in again (reported by Amanda). Fixes: the two build 3 items above. 21 checks passed in a simulator against a **fake server** only (not real Supabase, not a throwaway account, not a phone). Build 2's code, with a renewal cut off midway, gave the same error on the fake server; that isn't proof it's what happened on the phone. Build 0.1 (2) was in Apple's external TestFlight review at the time; leave it there. Public link, once approved: https://testflight.apple.com/join/dHPVWVt7
 
@@ -56,7 +56,7 @@ Done and committed on `main`:
 
 ## Next steps (in rough order)
 
-1. A friend's sign-up worked on the couple website (reported by Amanda, Nov 30, 2026), but no email was involved because Confirm email is off. Test password reset with a friend. Next: external testing with a public link (she has the text to paste). App Store (unlisted) later; that needs a privacy policy and a support page, which don't exist yet.
+1. A friend's sign-up worked on the couple website (reported by Amanda, Nov 30, 2026), but no email was involved because Confirm email is off. Next: external testing with a public link (she has the text to paste). App Store (unlisted) later; that needs a privacy policy and a support page: they're `guest-site/privacy.html` and `support.html` (Dec 1, 2026). Support email: `reidlinmaedesigns@gmail.com` (Amanda's choice). She approved the wording. Still to do: link the policy inside the app (Apple requires it). Keep the policy true when data handling changes.
 2. Test deleting guests and registry items with her real account.
 3. Later: push notifications, the Elido font.
 
