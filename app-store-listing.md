@@ -116,7 +116,9 @@ Amanda's two choices (Dec 1, 2026), which the privacy file in the app matches fr
 
 ## Age rating
 
-Answer these from what the app really does. Suggested answers:
+**Saved in App Store Connect on Dec 1, 2026 (Amanda approved each step): 13+** in most places (12+ in Brazil and Korea, 13+ in Vietnam; 12+ before iOS 26). Answers: Messaging and Chat **Yes** (guests ask the couple questions and the couple answers); Alcohol, Tobacco, or Drug references **Infrequent** (cocktail attire, the Cocktail mood board, "drinks" in sample text); everything else **None / No**; no override; no age suitability URL. If the app ever adds paid or featured vendor listings, change Advertising to **Yes**.
+
+The suggestions it was answered from:
 
 - Violence, sexual content, profanity, drugs, gambling, contests, horror, medical topics: **None / No**
 - Unrestricted web access: **No** (links open outside the app)
