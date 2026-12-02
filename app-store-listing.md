@@ -135,9 +135,6 @@ The suggestions it was answered from:
 Notes for the reviewer (limit 4000):
 
 ```
-UNLISTED DISTRIBUTION
-This app is intended for unlisted distribution. It is for couples we share the link with directly, and their guests use our website. We are submitting an unlisted app request.
-
 Intertwine helps a couple plan their wedding. Couples use the iPhone app or the website, and guests use a website through a personal link.
 
 TO SIGN IN
