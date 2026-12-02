@@ -161,7 +161,7 @@ Notifications are for reminders about RSVP dates and events, and are asked for w
 
 ## Screenshots
 
-App Store Connect shows the sizes it needs. Use the Mia & Ryan demo, with these captions if you design them in Figma:
+App Store Connect shows the sizes it needs. The app is iPhone only, so only the 6.9" size (1320×2868) is needed. Taken Dec 1, 2026 and saved in `app-store-screenshots/` (1–6 match the list below; 7 is the guest home as an extra). Use the Mia & Ryan demo, with these captions if you design them in Figma:
 
 1. Home: "Your whole wedding, in one place"
 2. Events: "Every event, start to finish"

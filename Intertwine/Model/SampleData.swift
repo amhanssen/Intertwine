@@ -5,7 +5,7 @@ enum SampleData {
     static func make() -> AppData {
         let rosa = Guest(name: "Rosa", partySize: 1)
         var guests = [rosa]
-        let names = ["Amy Adams", "Elizabeth Atkinson", "John Atwood", "Jessica Avery", "Christopher Bailey",
+        let names = ["Amy Alvarez", "Elizabeth Atkinson", "John Atwood", "Jessica Avery", "Christopher Bailey",
                      "Joseph Baker", "James Bennett", "Megan Berry", "Hannah Blair", "Patricia Brooks",
                      "Sarah Brown", "Laura Bryant", "Edward Burton"]
         for (index, name) in names.enumerated() {
@@ -15,10 +15,10 @@ enum SampleData {
         let engagement = WeddingEvent(
             type: "Engagement Party", name: "Engagement Party",
             welcomeMessage: "Come celebrate with us!",
-            day: date(2026, 11, 14), startTime: time(19, 0), endTime: time(22, 0),
+            day: date(2027, 3, 13), startTime: time(19, 0), endTime: time(22, 0),
             venue: "Harbor View Terrace", directions: "Take the elevator to the rooftop.",
             dressCode: "Smart casual", dressGuidance: "Whatever makes you feel good — it’s a party.",
-            rsvpRequired: true, rsvpDeadline: date(2026, 11, 1), status: .published)
+            rsvpRequired: true, rsvpDeadline: date(2027, 2, 27), status: .published)
 
         let shower = WeddingEvent(
             type: "Bridal Shower", name: "Bridal Shower",
@@ -53,10 +53,11 @@ enum SampleData {
         }
 
         var rsvps: [RSVP] = []
-        for (index, guest) in guests.enumerated() where guest.id != rosa.id {
+        // Some guests haven't replied yet, so the Home counts look like a wedding in progress.
+        for (index, guest) in guests.enumerated() where guest.id != rosa.id && index <= 7 {
             rsvps.append(RSVP(eventID: engagement.id, guestID: guest.id, attending: index % 5 != 0,
                               partyCount: guest.partySize, note: ""))
-            if index % 2 == 0 {
+            if index % 4 == 0 {
                 rsvps.append(RSVP(eventID: shower.id, guestID: guest.id, attending: true, partyCount: 1, note: ""))
             }
         }
