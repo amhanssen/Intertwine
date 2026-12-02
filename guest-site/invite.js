@@ -1,45 +1,121 @@
-// Invite templates: the look a couple picks for their guests' invite pages and for the
-// invite card they send with each guest's link. Starter designs from the brand colors;
-// swap in new ones by adding to STYLES and to the [data-style] colors in styles.css.
-// The app draws the same cards (Intertwine/Shared/InviteCard.swift): keep them in step.
+// Invite designs: the look a couple picks for their guests' invite pages and for the
+// invite card they send with each guest's link. Three ready-made designs, or "Make your own"
+// (the couple picks two colors, a font and a photo shape; invite_style "custom" with the
+// choices in invite_custom). Amanda can also set a design she made for one wedding the same way
+// ("by": "amanda"). The app has the same rules (WidgetShared/InviteStyle.swift): keep them in step.
 
 import { esc, fmt, photoParts } from "./shared.js?v=1";
 
+/** Heading fonts couples can choose. `css` for pages, `canvas` for the invite card. */
+export const FONTS = {
+  modern: { name: "Modern", css: '"elido", "Elido", "Alegreya Sans", sans-serif', canvas: '700 {size}px "elido", "Elido", "Alegreya Sans", sans-serif' },
+  serif: { name: "Classic serif", css: '"Alegreya", Georgia, serif', canvas: '700 {size}px "Alegreya", Georgia, serif' },
+  romantic: { name: "Romantic italic", css: '"Cormorant Garamond", Georgia, serif', canvas: 'italic 600 {size}px "Cormorant Garamond", Georgia, serif', italic: true },
+  elegant: { name: "Elegant", css: '"Playfair Display", Georgia, serif', canvas: '700 {size}px "Playfair Display", Georgia, serif' },
+};
+
+export const SHAPES = { rect: "Wide photo, double border", arch: "Arched photo, rounded border", circle: "Round photo, fine border" };
+
+/** The ready-made designs, with colors picked by hand. */
 export const STYLES = [
   {
-    id: "classic", name: "Classic", blurb: "Cream and slate with a fine double border.",
-    bg: "#FCF5E5", surface: "#FFFDFB", accent: "#3F5562", text: "#202B31", muted: "#716C71",
-    heading: '700 {size}px "elido", "Elido", "Alegreya Sans", sans-serif', shape: "rect",
+    id: "classic", name: "Classic", blurb: "Cream and slate with a fine double border.", font: "modern", shape: "rect",
+    bg: "#FCF5E5", surface: "#FFFDFB", accent: "#3F5562", pressed: "#2C3C45", subtle: "#E0E7E9",
+    text: "#202B31", secondary: "#3F5562", muted: "#716C71", borderSubtle: "#D6D0C3", borderDefault: "#697A85",
   },
   {
-    id: "garden", name: "Garden", blurb: "Soft sage and an arched photo, for daytime and outdoors.",
-    bg: "#F3F4EC", surface: "#FDFDF9", accent: "#4D6B53", text: "#1F2B22", muted: "#6B6F67",
-    heading: '700 {size}px "Alegreya", Georgia, serif', shape: "arch",
+    id: "garden", name: "Garden", blurb: "Soft sage and an arched photo, for daytime and outdoors.", font: "serif", shape: "arch",
+    bg: "#F3F4EC", surface: "#FDFDF9", accent: "#4D6B53", pressed: "#3A5240", subtle: "#DFE8DC",
+    text: "#1F2B22", secondary: "#4D6B53", muted: "#6B6F67", borderSubtle: "#D3D8CB", borderDefault: "#7A8A7C",
   },
   {
-    id: "blush", name: "Blush", blurb: "Warm rose, a round photo and graceful italics.",
-    bg: "#FBF1EE", surface: "#FFFCFB", accent: "#8E4A48", text: "#3A2524", muted: "#7A6866",
-    heading: 'italic 600 {size}px "Cormorant Garamond", Georgia, serif', shape: "circle",
+    id: "blush", name: "Blush", blurb: "Warm rose, a round photo and graceful italics.", font: "romantic", shape: "circle",
+    bg: "#FBF1EE", surface: "#FFFCFB", accent: "#8E4A48", pressed: "#733937", subtle: "#F3DEDA",
+    text: "#3A2524", secondary: "#8E4A48", muted: "#7A6866", borderSubtle: "#E5D2CD", borderDefault: "#A4807B",
   },
 ];
 
-/** The saved style, or Classic for anything unknown (or a database set up before styles). */
-export const styleFor = (id) => STYLES.find((s) => s.id === id) ?? STYLES[0];
+/** What "Make your own" starts from. */
+export const CUSTOM_START = { bg: "#FBF6EE", accent: "#6B4E71", font: "elegant", shape: "arch" };
 
-/** Colors and heading font for the whole page (see [data-style] in styles.css). */
-export function applyStyle(id) {
-  const style = styleFor(id);
-  document.documentElement.dataset.style = style.id;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", style.bg);
+// ---------- Colors ----------
+
+const hex = (c) => /^#[0-9a-f]{6}$/i.test(c ?? "") ? c.toUpperCase() : null;
+const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+const toHex = (v) => "#" + v.map((n) => Math.round(Math.min(255, Math.max(0, n))).toString(16).padStart(2, "0")).join("").toUpperCase();
+/** `a` moved toward `b` by `t` (0 = a, 1 = b). */
+const mix = (a, b, t) => toHex(rgb(a).map((n, i) => n + (rgb(b)[i] - n) * t));
+function luminance(c) {
+  const [r, g, b] = rgb(c).map((n) => { const s = n / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+/** Darkens `c` until it reads on `against` (WCAG 4.5:1). */
+function readable(c, against) {
+  let out = c;
+  for (let i = 0; i < 20 && contrast(out, against) < 4.5; i++) out = mix(out, "#000000", 0.1);
+  return out;
+}
+
+/** A couple's own colors, made safe to read: a light background and an accent dark enough for
+ *  white button text. Everything else is worked out from those two. */
+export function customLook(custom = {}) {
+  let bg = hex(custom.bg) ?? CUSTOM_START.bg;
+  for (let i = 0; i < 20 && luminance(bg) < 0.75; i++) bg = mix(bg, "#FFFFFF", 0.15);
+  const surface = mix(bg, "#FFFFFF", 0.65);
+  const accent = readable(readable(hex(custom.accent) ?? CUSTOM_START.accent, "#FFFFFF"), bg);
+  const text = readable(mix(accent, "#000000", 0.6), bg);
+  return {
+    id: "custom", by: custom.by === "amanda" ? "amanda" : "",
+    name: custom.name || (custom.by === "amanda" ? "Designed by Amanda" : "Your own design"),
+    blurb: custom.by === "amanda" ? "Made just for you." : "Your colors, font and photo shape.",
+    font: FONTS[custom.font] ? custom.font : CUSTOM_START.font,
+    shape: SHAPES[custom.shape] ? custom.shape : CUSTOM_START.shape,
+    bg, surface, accent, text, secondary: accent,
+    pressed: mix(accent, "#000000", 0.25), subtle: mix(bg, accent, 0.14),
+    muted: readable(mix(text, bg, 0.35), bg),
+    borderSubtle: mix(bg, text, 0.15), borderDefault: mix(bg, accent, 0.65),
+  };
+}
+
+/** The look for a wedding: a ready-made design, or their own. Classic for anything unknown. */
+export function lookFor(style, custom) {
+  if (style === "custom") return customLook(custom ?? {});
+  return STYLES.find((s) => s.id === style) ?? STYLES[0];
+}
+
+/** The page colors and heading font as CSS variables (styles.css uses them everywhere). */
+export function lookVars(look) {
+  return [
+    ["--bg-canvas", look.bg], ["--bg-surface", look.surface], ["--bg-accent", look.accent],
+    ["--bg-accent-pressed", look.pressed], ["--bg-accent-subtle", look.subtle],
+    ["--text-primary", look.text], ["--text-secondary", look.secondary], ["--text-tertiary", look.muted],
+    ["--border-subtle", look.borderSubtle], ["--border-default", look.borderDefault],
+    ["--border-focus", look.accent], ["--icon-inactive", look.muted], ["--font-heading", FONTS[look.font].css],
+  ].map(([k, v]) => `${k}:${v}`).join(";");
+}
+
+/** Attributes that give an element (and everything in it) this look. */
+export const lookAttrs = (look) =>
+  `data-style="${look.id}" data-shape="${look.shape}"${FONTS[look.font].italic ? " data-italic" : ""} style='${lookVars(look).replace(/'/g, "")}'`;
+
+/** Colors and heading font for the whole page. */
+export function applyLook(look) {
+  const root = document.documentElement;
+  root.dataset.style = look.id;
+  root.dataset.shape = look.shape;
+  root.toggleAttribute("data-italic", !!FONTS[look.font].italic);
+  root.style.cssText = lookVars(look);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", look.bg);
 }
 
 const longDate = (day) => fmt(day, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
 
-/** The invitation at the top of a guest's Home, in the couple's style. Also the picker's previews. */
-export function inviteHero({ names, date, venue, photo, style, small = false }) {
+/** The invitation at the top of a guest's Home, in the couple's look. Also the picker's previews. */
+export function inviteHero({ names, date, venue, photo, look, small = false }) {
   const { src, pos } = photoParts(photo);
   return `
-    <section class="invite-hero${small ? " small" : ""}" data-style="${styleFor(style).id}" aria-label="Invitation">
+    <section class="invite-hero${small ? " small" : ""}" ${lookAttrs(look)} aria-label="Invitation">
       ${photo ? `<img class="invite-photo" src="${esc(src)}" style="object-position:${pos}" alt="">`
         : '<span class="mono invite-mono" aria-hidden="true"></span>'}
       <p class="invite-kicker">You’re invited to the wedding of</p>
@@ -106,9 +182,8 @@ function fitText(g, text, font, size, x, y, max) {
 }
 
 /** Draws the invite card for one guest. Resolves to a 1080×1350 canvas. */
-export async function drawCard({ style: id, names, date, venue, photo, guest }) {
-  const s = styleFor(id);
-  const heading = s.heading;
+export async function drawCard({ look: s, names, date, venue, photo, guest }) {
+  const heading = FONTS[s.font].canvas;
   const ui = '{size}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
   await Promise.all([heading.replace("{size}", 96), ui.replace("{size}", 36)].map((f) => document.fonts.load(f).catch(() => {})));
 
@@ -119,10 +194,10 @@ export async function drawCard({ style: id, names, date, venue, photo, guest }) 
 
   // Frame
   g.strokeStyle = s.accent;
-  if (s.id === "classic") {
+  if (s.shape === "rect") {
     g.lineWidth = 4; g.strokeRect(40, 40, W - 80, H - 80);
     g.lineWidth = 1.5; g.strokeRect(58, 58, W - 116, H - 116);
-  } else if (s.id === "garden") {
+  } else if (s.shape === "arch") {
     g.lineWidth = 3; g.beginPath(); g.roundRect(44, 44, W - 88, H - 88, 40); g.stroke();
   } else {
     g.lineWidth = 2; g.strokeRect(48, 48, W - 96, H - 96);

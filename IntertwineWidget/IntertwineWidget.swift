@@ -80,7 +80,7 @@ struct WidgetView: View {
     }
 
     @ViewBuilder private func content(_ s: WidgetSnapshot) -> some View {
-        let style = InviteStyle(s.style)
+        let style = s.look ?? InviteLook(style: s.style, custom: nil)
         let days = s.daysLeft(from: entry.date)
         switch family {
         case .accessoryCircular:
@@ -131,13 +131,13 @@ struct WidgetView: View {
     private var empty: some View {
         VStack(spacing: 6) {
             Image("Monogram").resizable().renderingMode(.template).scaledToFit().frame(width: 70)
-                .foregroundStyle(InviteStyle.classic.accent)
+                .foregroundStyle(InviteStyle.classic.look.accentColor)
             Text("Open Intertwine to set up your wedding")
                 .font(.caption)
                 .multilineTextAlignment(.center)
-                .foregroundStyle(InviteStyle.classic.text)
+                .foregroundStyle(InviteStyle.classic.look.textColor)
         }
-        .containerBackground(for: .widget) { InviteStyle.classic.background }
+        .containerBackground(for: .widget) { InviteStyle.classic.look.background }
     }
 }
 
@@ -159,7 +159,7 @@ struct CountdownTile: View {
     let snapshot: WidgetSnapshot
     let days: Int
     let photo: UIImage?
-    let style: InviteStyle
+    let style: InviteLook
     var wide = false
     /// Small widget: fill the whole widget, edge to edge.
     var fill = false
@@ -168,12 +168,12 @@ struct CountdownTile: View {
         let onPhoto = photo != nil
         VStack(alignment: .leading, spacing: 0) {
             Text(snapshot.coupleNames)
-                .font(style.widgetHeading(fill ? 15 : 16))
+                .font(style.heading(fill ? 15 : 16))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             Spacer(minLength: 0)
             Text(days == 0 ? "Today" : "\(abs(days))")
-                .font(style.widgetHeading(wide ? 44 : 40))
+                .font(style.heading(wide ? 44 : 40))
                 .minimumScaleFactor(0.5)
                 .lineLimit(1)
                 .contentTransition(.numericText())
@@ -183,14 +183,14 @@ struct CountdownTile: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }
-        .foregroundStyle(onPhoto ? Color.white : style.text)
+        .foregroundStyle(onPhoto ? Color.white : style.textColor)
         .padding(fill ? 0 : 12)
         .frame(maxWidth: fill || wide ? .infinity : 130, maxHeight: .infinity, alignment: .leading)
         .frame(width: fill || wide ? nil : 130, height: wide ? 120 : nil)
         .background {
             if !fill {
                 if let photo { PhotoBackground(photo: photo, x: snapshot.photoX, y: snapshot.photoY) }
-                else { style.accent.opacity(0.10) }
+                else { style.accentColor.opacity(0.10) }
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: fill ? 0 : 14, style: .continuous))
@@ -223,33 +223,33 @@ struct PhotoBackground: View {
 
 struct NextEventBlock: View {
     let event: WidgetSnapshot.Event?
-    let style: InviteStyle
+    let style: InviteLook
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text("NEXT EVENT")
                 .font(.system(size: 10, weight: .semibold))
                 .tracking(0.8)
-                .foregroundStyle(style.accent)
+                .foregroundStyle(style.accentColor)
             if let event {
                 Text(event.name)
-                    .font(style.widgetHeading(18))
-                    .foregroundStyle(style.text)
+                    .font(style.heading(18))
+                    .foregroundStyle(style.textColor)
                     .lineLimit(1)
                 if let start = event.start {
                     Text(event.hasTime ? start.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().hour().minute())
                                        : start.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))
                         .font(.system(size: 12))
-                        .foregroundStyle(style.text)
+                        .foregroundStyle(style.textColor)
                         .lineLimit(1)
                 }
                 if !event.venue.isEmpty {
-                    Text(event.venue).font(.system(size: 12)).foregroundStyle(style.muted).lineLimit(1)
+                    Text(event.venue).font(.system(size: 12)).foregroundStyle(style.mutedColor).lineLimit(1)
                 }
             } else {
                 Text("Publish an event to see it here")
                     .font(.system(size: 12))
-                    .foregroundStyle(style.muted)
+                    .foregroundStyle(style.mutedColor)
             }
         }
         .accessibilityElement(children: .combine)
@@ -259,17 +259,17 @@ struct NextEventBlock: View {
 /// One line of replies, for the medium widget.
 struct RepliesLine: View {
     let rsvp: WidgetSnapshot.Replies
-    let style: InviteStyle
+    let style: InviteLook
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text("RSVPS")
                 .font(.system(size: 10, weight: .semibold))
                 .tracking(0.8)
-                .foregroundStyle(style.accent)
+                .foregroundStyle(style.accentColor)
             Text("\(rsvp.attending) coming · \(rsvp.waiting) waiting")
                 .font(.system(size: 12))
-                .foregroundStyle(style.text)
+                .foregroundStyle(style.textColor)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
@@ -280,14 +280,14 @@ struct RepliesLine: View {
 /// Three numbers for the large widget.
 struct RepliesBlock: View {
     let rsvp: WidgetSnapshot.Replies
-    let style: InviteStyle
+    let style: InviteLook
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("RSVPS · \(rsvp.eventName.uppercased())")
                 .font(.system(size: 10, weight: .semibold))
                 .tracking(0.8)
-                .foregroundStyle(style.accent)
+                .foregroundStyle(style.accentColor)
                 .lineLimit(1)
             HStack(spacing: 8) {
                 number(rsvp.attending, "coming")
@@ -300,39 +300,39 @@ struct RepliesBlock: View {
 
     private func number(_ value: Int, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("\(value)").font(style.widgetHeading(22)).foregroundStyle(style.text)
-            Text(label).font(.system(size: 11)).foregroundStyle(style.muted)
+            Text("\(value)").font(style.heading(22)).foregroundStyle(style.textColor)
+            Text(label).font(.system(size: 11)).foregroundStyle(style.mutedColor)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .background(style.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(style.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }
 
 struct TodosBlock: View {
     let todos: [WidgetSnapshot.Todo]
     let today: Date
-    let style: InviteStyle
+    let style: InviteLook
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("TO-DOS")
                 .font(.system(size: 10, weight: .semibold))
                 .tracking(0.8)
-                .foregroundStyle(style.accent)
+                .foregroundStyle(style.accentColor)
             if todos.isEmpty {
-                Text("Nothing on your list").font(.system(size: 12)).foregroundStyle(style.muted)
+                Text("Nothing on your list").font(.system(size: 12)).foregroundStyle(style.mutedColor)
             }
             ForEach(Array(todos.prefix(3).enumerated()), id: \.offset) { _, todo in
                 HStack(spacing: 6) {
-                    Image(systemName: "circle").font(.system(size: 11)).foregroundStyle(style.muted)
-                    Text(todo.title).font(.system(size: 12)).foregroundStyle(style.text).lineLimit(1)
+                    Image(systemName: "circle").font(.system(size: 11)).foregroundStyle(style.mutedColor)
+                    Text(todo.title).font(.system(size: 12)).foregroundStyle(style.textColor).lineLimit(1)
                     Spacer(minLength: 4)
                     if let due = todo.due {
                         Text(dueText(due))
                             .font(.system(size: 11))
-                            .foregroundStyle(isLate(due) ? Color(hex: 0x9E3A3A) : style.muted)
+                            .foregroundStyle(isLate(due) ? Color(hex: 0x9E3A3A) : style.mutedColor)
                     }
                 }
             }

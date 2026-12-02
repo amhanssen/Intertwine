@@ -226,7 +226,7 @@ struct CoupleHomeView: View {
                 RowDivider()
                 NavigationLink(value: HomePage.inviteDesign) {
                     ListRow(title: "Invite design",
-                            subtitle: "\(InviteStyle(store.wedding.inviteStyle).name) · the look of your invites and invite card",
+                            subtitle: "\(store.wedding.inviteLook.name) · the look of your invites and invite card",
                             systemImage: "sparkles")
                 }
                 RowDivider()

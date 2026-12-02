@@ -43,8 +43,7 @@ enum Sync {
         // Mood boards, to-dos and vendors are often changed on the website, so only what
         // changed on this phone is sent.
         if data.changedInviteStyle == true {
-            try await db.update("weddings", "id=eq.\(weddingID.uuidString.lowercased())",
-                                ["invite_style": InviteStyle(data.wedding.inviteStyle).rawValue])
+            try await db.update("weddings", "id=eq.\(weddingID.uuidString.lowercased())", InviteRow(data.wedding))
         }
         for id in data.changedMoodIDs ?? [] {
             guard let event = data.events.first(where: { $0.id == id }) else { continue }
@@ -185,6 +184,22 @@ private enum DB {
     static let timestamp = ISO8601DateFormatter()
 }
 
+/// The invite design, sent on its own and only when picked on this phone. A ready-made design
+/// leaves invite_custom alone (nil isn't sent), so the couple's own design is kept for later.
+private struct InviteRow: Encodable {
+    var invite_style: String
+    var invite_custom: InviteCustom?
+
+    init(_ w: Wedding) {
+        if w.inviteStyle == "custom" {
+            invite_style = "custom"
+            invite_custom = w.inviteCustom ?? .start
+        } else {
+            invite_style = InviteStyle(w.inviteStyle).rawValue
+        }
+    }
+}
+
 private struct WeddingRow: Codable {
     var id: UUID
     var owner_id: UUID?
@@ -197,6 +212,7 @@ private struct WeddingRow: Codable {
     /// Only read, never sent with the rest (see `AppData.changedInviteStyle`). Nil before the
     /// database had designs.
     var invite_style: String? = nil
+    var invite_custom: InviteCustom? = nil
 
     init(_ w: Wedding, id: UUID, owner: UUID) {
         self.id = id
@@ -233,7 +249,10 @@ private struct WeddingRow: Codable {
         w.venue = venue
         w.hotelInfo = hotel_info
         w.parkingInfo = parking_info
-        if let invite_style { w.inviteStyle = invite_style }
+        if let invite_style {
+            w.inviteStyle = invite_style
+            w.inviteCustom = invite_custom
+        }
         let (address, position) = splitPhoto(photo_url)
         w.remotePhotoURL = remotePhoto(address, localFile: local.couplePhotoFileName, weddingID: weddingID)
         w.photoPosX = position.map { Double($0.x) }

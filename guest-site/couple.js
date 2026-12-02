@@ -4,13 +4,13 @@
 // (to-dos and vendors), which is only on the website for now. Each page is a
 // function that returns HTML; the address after "#" picks the page.
 
-import { data, state, inviteLink, SignedOut } from "./couple-data.js?v=18";
+import { data, state, inviteLink, SignedOut } from "./couple-data.js?v=19";
 import {
   toDate, dayShort, dayLong, when as sharedWhen, noun, count, money, esc, daysUntil, icon, icons, header, back, row, giftRow,
   photoParts, couplePhoto, eventPhoto, eventCard as sharedEventCard, nextEventCard, eventCover, eventHeader,
   wherePanel, wearPanel, boardButton,
 } from "./shared.js?v=1";
-import { STYLES, styleFor, inviteHero, drawCard, cardFile, shareCard } from "./invite.js?v=1";
+import { STYLES, FONTS, SHAPES, CUSTOM_START, customLook, lookFor, lookAttrs, inviteHero, drawCard, cardFile, shareCard } from "./invite.js?v=2";
 
 const main = document.querySelector("main");
 
@@ -849,7 +849,7 @@ const pages = {
         <h2 class="title3">More</h2>
         <div class="row-group">
           ${row({ href: "#/wedding", title: "Wedding details", subtitle: "Names, date, travel and your photo", iconPath: icons.rings })}
-          ${row({ href: "#/invite", title: "Invite design", subtitle: `${styleFor(state.wedding.invite_style).name} · the look of your invites and invite card`, iconPath: icons.sparkle })}
+          ${row({ href: "#/invite", title: "Invite design", subtitle: `${myLook().name} · the look of your invites and invite card`, iconPath: icons.sparkle })}
           ${row({ href: "#/questions", title: "Guest questions", subtitle: state.questions.length ? `${state.questions.length} asked · ${data.unanswered().length} to answer` : "Nothing asked yet", iconPath: icons.chat })}
         </div>
       </section>
@@ -1040,7 +1040,7 @@ const pages = {
           <a class="button secondary" href="${esc(link)}" target="_blank" rel="noopener">See their invite</a>
         </div>
         <button class="button secondary" type="button" data-action="share-card" data-id="${g.id}">${icon(icons.sparkle, 20)}Send invite card</button>
-        <p class="footnote secondary">A picture of your invite in your <a href="#/invite">${esc(styleFor(state.wedding.invite_style).name)} design</a>, with ${esc(g.name.split(" ")[0])}’s link.</p>
+        <p class="footnote secondary">A picture of your invite in your <a href="#/invite">${esc(myLook().name)}</a> design, with ${esc(g.name.split(" ")[0])}’s link.</p>
       </section>
       <section class="stack">
         <h2 class="title3">Replies</h2>
@@ -1205,31 +1205,78 @@ const pages = {
   // Invite design: the look of guests' invite pages and of the invite card.
   invite() {
     const w = state.wedding;
-    const chosen = styleFor(w.invite_style).id;
+    const chosen = lookFor(w.invite_style, w.invite_custom).id;
+    const saved = w.invite_custom ?? {};
+    const own = customLook({ ...CUSTOM_START, ...saved });
+    const ownName = w.invite_custom ? own.name : "Make your own";
+    const ownBlurb = w.invite_custom ? own.blurb : "Pick your own colors, font and photo shape.";
     const sample = { names: w.couple_names, date: w.date, venue: w.venue, photo: w.photo_url };
+    const tile = (look, name, blurb) => `
+            <label class="style-choice">
+              <input type="radio" name="style" value="${look.id}" ${look.id === chosen ? "checked" : ""}>
+              <span class="preview" ${lookAttrs(look)}>${inviteHero({ ...sample, look, small: true })}</span>
+              <span class="label stack tight">
+                <span class="headline">${esc(name)} <span class="chosen secondary">· chosen</span></span>
+                <span class="footnote secondary">${esc(blurb)}</span>
+              </span>
+            </label>`;
+    const swatches = (name, colors) => `<div class="swatches">${colors.map(([c, label]) =>
+      `<button type="button" class="swatch" style="background:${c}" data-action="swatch" data-for="${name}" data-color="${c}" aria-label="${label}" title="${label}"></button>`).join("")}</div>`;
     return `
       ${back("#/home", "Home")}
       ${header("Invite design", "Pick the look of your guests’ invite pages and of the invite card you send them.")}
       <form class="stack-lg" id="invite-form">
         <fieldset class="style-choices" style="border:0;padding:0;margin:0">
           <legend class="visually-hidden">Design</legend>
-          ${STYLES.map((s) => `
-            <label class="style-choice">
-              <input type="radio" name="style" value="${s.id}" ${s.id === chosen ? "checked" : ""}>
-              <span class="preview" data-style="${s.id}">${inviteHero({ ...sample, style: s.id, small: true })}</span>
-              <span class="label stack tight">
-                <span class="headline">${s.name} <span class="chosen secondary">· chosen</span></span>
-                <span class="footnote secondary">${s.blurb}</span>
-              </span>
-            </label>`).join("")}
+          ${STYLES.map((s) => tile(s, s.name, s.blurb)).join("")}
+          ${tile(own, ownName, ownBlurb)}
         </fieldset>
+        <section class="panel custom-editor" id="custom-editor" ${chosen === "custom" ? "" : "hidden"} aria-labelledby="own-title">
+          <h2 class="headline" id="own-title">${saved.by === "amanda" ? "Your custom design" : "Make your own"}</h2>
+          ${saved.by === "amanda" ? '<p class="footnote secondary">Amanda made this design for you. Changing it here makes it your own version.</p>' : ""}
+          <div class="color-row">
+            <div class="field color-field">
+              <label for="c-bg">Background</label>
+              <input id="c-bg" name="bg" type="color" value="${own.bg.toLowerCase()}">
+              ${swatches("bg", [["#FCF5E5", "Cream"], ["#F3F4EC", "Sage mist"], ["#FBF1EE", "Blush"], ["#F2F0F7", "Lavender"], ["#EEF3F6", "Sky"], ["#FFFFFF", "White"]])}
+            </div>
+            <div class="field color-field">
+              <label for="c-accent">Accent color</label>
+              <input id="c-accent" name="accent" type="color" value="${esc(hexOr(saved.accent, CUSTOM_START.accent))}">
+              ${swatches("accent", [["#3F5562", "Slate"], ["#4D6B53", "Sage"], ["#8E4A48", "Rose"], ["#6B4E71", "Plum"], ["#1F3A5F", "Navy"], ["#8A5A12", "Gold"], ["#2B2B2B", "Charcoal"]])}
+            </div>
+          </div>
+          ${field("c-font", "Font for names and headings", `<select id="c-font" name="font">${Object.entries(FONTS).map(([id, f]) =>
+            `<option value="${id}" ${id === own.font ? "selected" : ""}>${f.name}</option>`).join("")}</select>`)}
+          ${field("c-shape", "Photo and frame", `<select id="c-shape" name="shape">${Object.entries(SHAPES).map(([id, label]) =>
+            `<option value="${id}" ${id === own.shape ? "selected" : ""}>${label}</option>`).join("")}</select>`)}
+          <p class="footnote secondary">If a color would be hard to read, we make it a little darker or lighter for you.</p>
+        </section>
         <section class="stack">
           <h2 class="title3">Your invite card</h2>
           <p class="subheadline secondary">Send it with each guest’s link from their page in <a href="#/guests">Guests</a>. It shows their name, so it feels personal.</p>
           <img class="card-preview" id="card-preview" alt="Preview of your invite card">
         </section>
         <button class="button primary" type="submit">Save design</button>
-        <p class="footnote tertiary center">More designs are coming.</p>
+      </form>
+      <section class="panel ask-amanda">
+        <h2 class="title3">Want something one of a kind?</h2>
+        <p class="subheadline">Amanda, the designer behind Intertwine, can make a design just for your wedding. Tell her what you have in mind and she’ll email you a quote.</p>
+        <a class="button secondary" href="#/custom-design">Ask Amanda for a custom design</a>
+      </section>`;
+  },
+
+  // Asking Amanda for a one-of-a-kind design. No payment here: she emails a quote.
+  "custom-design"() {
+    return `
+      ${back("#/invite", "Invite design")}
+      ${header("Ask for a custom design", "Amanda will email you a quote. Nothing is charged unless you say yes.")}
+      <form class="stack-lg" id="request-form">
+        ${field("r-details", "What would you like?", '<textarea id="r-details" name="details" required maxlength="5000" placeholder="Colors, mood, flowers, a theme, your venue, anything you love"></textarea>')}
+        ${field("r-inspiration", "Inspiration (optional)", '<textarea id="r-inspiration" name="inspiration" maxlength="2000" placeholder="Links to Pinterest boards, photos or invitations you like"></textarea>')}
+        ${field("r-email", "Where should Amanda send the quote?", `<input id="r-email" name="email" type="email" required value="${esc(data.email() ?? "")}" autocomplete="email">`)}
+        <button class="button primary" type="submit">Send request</button>
+        <p class="footnote secondary">Your email app opens with the request filled in, so it reaches Amanda straight away. Press Send there.</p>
       </form>`;
   },
 
@@ -1252,18 +1299,38 @@ const pages = {
   },
 };
 
+/** The wedding's saved look. */
+const myLook = () => lookFor(state.wedding.invite_style, state.wedding.invite_custom);
+const hexOr = (c, fallback) => (/^#[0-9a-f]{6}$/i.test(c ?? "") ? c : fallback).toLowerCase();
+/** Amanda's address for custom design requests (the support email). */
+const AMANDA = "reidlinmaedesigns@gmail.com";
+
+/** The look picked on the Invite design page right now (saved or not). */
+function formLook(form) {
+  const style = form.elements.style.value;
+  if (style !== "custom") return lookFor(style);
+  return customLook(formCustom(form));
+}
+function formCustom(form) {
+  const saved = state.wedding.invite_custom ?? {};
+  const custom = { bg: form.elements.bg.value, accent: form.elements.accent.value, font: form.elements.font.value, shape: form.elements.shape.value };
+  // Untouched, Amanda's design stays hers (with its name).
+  const same = saved.by === "amanda" && ["bg", "accent", "font", "shape"].every((k) => String(saved[k] ?? "").toLowerCase() === custom[k].toLowerCase());
+  return same ? saved : custom;
+}
+
 /** One guest's invite card as a file. Made when their page opens, so Send is instant. */
 let readyCard = null;
 async function guestCard(g) {
   const w = state.wedding;
-  const canvas = await drawCard({ style: w.invite_style, names: w.couple_names, date: w.date, venue: w.venue,
+  const canvas = await drawCard({ look: myLook(), names: w.couple_names, date: w.date, venue: w.venue,
     photo: w.photo_url, guest: g.name.split(" ")[0] });
   return cardFile(canvas, `Invite for ${g.name}.png`.replace(/[\\/:*?"<>|]/g, ""));
 }
 /** What the card shows, so a card made before a change isn't sent. */
 function cardKey(g) {
   const w = state.wedding;
-  return [g.id, g.name, w.invite_style, w.couple_names, w.date, w.venue, w.photo_url].join("|");
+  return [g.id, g.name, w.invite_style, JSON.stringify(w.invite_custom), w.couple_names, w.date, w.venue, w.photo_url].join("|");
 }
 async function prepareCard(id) {
   const g = data.guest(id);
@@ -1272,15 +1339,30 @@ async function prepareCard(id) {
   try { const file = await guestCard(g); readyCard = { key: cardKey(g), file }; } catch { /* made on tap instead */ }
 }
 
+/** Shows or hides "Make your own" and redraws the previews for what's picked. */
+function updateInviteForm(form) {
+  const custom = form.elements.style.value === "custom";
+  form.querySelector("#custom-editor").hidden = !custom;
+  const own = customLook(formCustom(form));
+  const tile = form.querySelector('input[value="custom"]').nextElementSibling;
+  const w = state.wedding;
+  tile.innerHTML = inviteHero({ names: w.couple_names, date: w.date, venue: w.venue, photo: w.photo_url, look: own, small: true });
+  for (const attr of ["data-style", "data-shape", "data-italic", "style"]) tile.removeAttribute(attr);
+  const probe = document.createElement("span");
+  probe.innerHTML = `<span ${lookAttrs(own)}></span>`;
+  for (const a of probe.firstChild.attributes) tile.setAttribute(a.name, a.value);
+  previewCard(formLook(form));
+}
+
 /** Draws the invite card preview on the Invite design page, in the picked style. */
 let previewRun = 0;
-async function previewCard(style) {
+async function previewCard(look) {
   const img = main.querySelector("#card-preview");
   if (!img) return;
   const w = state.wedding;
   const run = ++previewRun;
   const first = state.guests[0]?.name.split(" ")[0] ?? "Rosa";
-  const canvas = await drawCard({ style: style ?? w.invite_style, names: w.couple_names, date: w.date, venue: w.venue,
+  const canvas = await drawCard({ look: look ?? myLook(), names: w.couple_names, date: w.date, venue: w.venue,
     photo: w.photo_url, guest: first });
   if (run !== previewRun || !img.isConnected) return;
   try { img.src = canvas.toDataURL("image/jpeg", 0.85); } catch { img.alt = "Couldn’t draw the preview."; }
@@ -1352,7 +1434,7 @@ function notFound() {
 
 // ---------- Routing ----------
 
-const tabs = { home: "home", questions: "home", wedding: "home", invite: "home", events: "events", event: "events", edit: "events", live: "events",
+const tabs = { home: "home", questions: "home", wedding: "home", invite: "home", "custom-design": "home", events: "events", event: "events", edit: "events", live: "events",
   guests: "guests", guest: "guests", registry: "registry", item: "registry", planning: "planning", vendor: "planning" };
 
 function route() {
@@ -1493,8 +1575,29 @@ main.addEventListener("submit", async (e) => {
 
   if (form.id === "invite-form") {
     const style = fields.get("style");
-    if (await busy(form, "Saving…", () => data.saveWedding({ invite_style: style }))) {
-      render(); note(`Saved. Guests now see the ${styleFor(style).name} design.`);
+    const changes = style === "custom" ? { invite_style: style, invite_custom: formCustom(form) } : { invite_style: style };
+    if (await busy(form, "Saving…", () => data.saveWedding(changes))) {
+      render(); note(`Saved. Guests now see ${style === "custom" ? "your design" : `the ${lookFor(style).name} design`}.`);
+    }
+  }
+
+  if (form.id === "request-form") {
+    const request = { details: text(fields, "details"), inspiration: text(fields, "inspiration"), email: text(fields, "email") };
+    const w = state.wedding;
+    const body = [`Names: ${w.couple_names}`, `Wedding date: ${w.date}`, `Reply to: ${request.email}`, "",
+      request.details, ...(request.inspiration ? ["", `Inspiration: ${request.inspiration}`] : [])].join("\n");
+    const mail = `mailto:${AMANDA}?subject=${encodeURIComponent(`Custom invite design for ${w.couple_names}`)}&body=${encodeURIComponent(body)}`;
+    if (await busy(form, "Sending…", () => data.requestDesign(request))) {
+      main.innerHTML = `
+        ${back("#/invite", "Invite design")}
+        ${header("Request saved")}
+        <section class="panel stack-sm" role="status">
+          <p class="subheadline">Amanda will email you a quote at <b>${esc(request.email)}</b>. Nothing is charged unless you say yes.</p>
+          <p class="subheadline">Your email app should have opened with the request. Press <b>Send</b> there so it reaches her right away.</p>
+          <a class="button secondary" href="${esc(mail)}">Open the email again</a>
+          <p class="footnote secondary">Or write to ${AMANDA}.</p>
+        </section>`;
+      location.href = mail;
     }
   }
 
@@ -1589,7 +1692,7 @@ main.addEventListener("submit", async (e) => {
 
 main.addEventListener("change", async (e) => {
   const target = e.target;
-  if (target.name === "style" && target.form?.id === "invite-form") previewCard(target.value);
+  if (target.form?.id === "invite-form") updateInviteForm(target.form);
   if (target.name === "kind") {
     const fund = target.value === "fund";
     main.querySelector("#price-label").textContent = fund ? "Goal ($)" : "Price ($)";
@@ -1722,6 +1825,7 @@ main.addEventListener("drop", async (e) => {
 });
 
 main.addEventListener("input", ({ target }) => {
+  if (target.type === "color" && target.form?.id === "invite-form") updateInviteForm(target.form);
   if (target.id === "bulk-names") {
     const n = listGuests(target.value).length;
     main.querySelector("#paste-count").textContent = n ? `${count(n, "guest")} found. Tap Next to check them.` : pasteHelp;
@@ -1750,6 +1854,12 @@ main.addEventListener("click", async (e) => {
   };
 
   switch (button.dataset.action) {
+    case "swatch": {
+      const form = button.closest("form");
+      form.elements[button.dataset.for].value = button.dataset.color.toLowerCase();
+      updateInviteForm(form);
+      return;
+    }
     case "share-card": {
       const g = data.guest(button.dataset.id);
       if (!g) return;

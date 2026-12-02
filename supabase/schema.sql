@@ -100,6 +100,20 @@ alter table registry_items add column if not exists note text not null default '
 -- Invite template the couple picked (Dec 2026): classic, garden or blush. Guests' invite pages
 -- and the shareable invite card use it.
 alter table weddings add column if not exists invite_style text not null default 'classic';
+-- invite_style 'custom' uses these: {"name", "bg", "accent", "font", "shape", "by"}, colors as
+-- "#RRGGBB". Couples make their own ("Make your own"); Amanda sets one she designed ("by": "amanda").
+alter table weddings add column if not exists invite_custom jsonb;
+
+-- Couples asking Amanda for a one-of-a-kind invite design (couple website). Amanda emails a quote.
+-- Read them in Supabase → Table Editor → design_requests.
+create table if not exists design_requests (
+  id uuid primary key default gen_random_uuid(),
+  wedding_id uuid not null references weddings on delete cascade,
+  email text not null default '',
+  details text not null check (char_length(details) <= 5000),
+  inspiration text not null default '' check (char_length(inspiration) <= 2000),
+  created_at timestamptz not null default now()
+);
 
 -- Who gave what: a guest's "I'll get this", or what they put toward a cash fund.
 create table if not exists registry_gifts (
@@ -169,6 +183,7 @@ alter table registry_gifts enable row level security;
 alter table registry_links enable row level security;
 alter table tasks enable row level security;
 alter table vendors enable row level security;
+alter table design_requests enable row level security;
 
 create or replace function owns_wedding(w uuid) returns boolean
 language sql stable security definer set search_path = public as $$
@@ -216,6 +231,10 @@ drop policy if exists "couple owns tasks" on tasks;
 create policy "couple owns tasks" on tasks for all to authenticated
   using (owns_wedding(wedding_id)) with check (owns_wedding(wedding_id));
 
+drop policy if exists "couple asks for designs" on design_requests;
+create policy "couple asks for designs" on design_requests for all to authenticated
+  using (owns_wedding(wedding_id)) with check (owns_wedding(wedding_id));
+
 drop policy if exists "couple owns vendors" on vendors;
 create policy "couple owns vendors" on vendors for all to authenticated
   using (owns_wedding(wedding_id)) with check (owns_wedding(wedding_id));
@@ -224,6 +243,8 @@ create policy "couple owns vendors" on vendors for all to authenticated
 -- still limit them to their own wedding). Guests (anon) get nothing.
 grant select, insert, update, delete on tasks, vendors to authenticated;
 revoke all on tasks, vendors from anon;
+grant select, insert on design_requests to authenticated;
+revoke all on design_requests from anon;
 
 -- ---------- Photos ----------
 -- Event and couple photos go in the public "photos" bucket, in a folder named after the
@@ -288,7 +309,7 @@ begin
     'wedding', (select json_build_object(
         'coupleNames', w.couple_names, 'date', w.date, 'venue', w.venue,
         'hotelInfo', w.hotel_info, 'parkingInfo', w.parking_info,
-        'photo', w.photo_url, 'isDemo', w.is_demo, 'inviteStyle', w.invite_style)
+        'photo', w.photo_url, 'isDemo', w.is_demo, 'inviteStyle', w.invite_style, 'inviteCustom', w.invite_custom)
       from weddings w where w.id = g.wedding_id),
     'guest', json_build_object('id', g.id, 'name', g.name, 'partySize', g.party_size),
     'events', coalesce((select json_agg(json_build_object(

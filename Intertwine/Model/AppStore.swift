@@ -546,6 +546,15 @@ final class AppStore {
         }
     }
 
+    /// Saves the couple's own design ("Make your own") and picks it.
+    func setInviteCustom(_ custom: InviteCustom) {
+        coupleChange { data in
+            data.wedding.inviteStyle = "custom"
+            data.wedding.inviteCustom = custom
+            data.changedInviteStyle = true
+        }
+    }
+
     func addGuests(named names: [String]) {
         let existing = Set(data.guests.map(\.name))
         let new = names

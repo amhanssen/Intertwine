@@ -173,5 +173,5 @@ App Store Connect shows the sizes it needs. The app is iPhone only, so only the 
 ## What's New in version 1.1 (draft, Dec 2, 2026)
 
 Widgets: see the countdown to your wedding, your next event, RSVPs and to-dos on your Home Screen and Lock Screen.
-Invite designs: pick Classic, Garden or Blush for your guests' invite pages, and send each guest a personal invite card with their link.
+Invite designs: pick Classic, Garden or Blush, or make your own with your colors, font and photo shape. Your guests' invite pages take the look, and you can send each guest a personal invite card with their link.
 

@@ -9,7 +9,7 @@ import {
   eventCard as sharedEventCard, nextEventCard, eventCover, eventHeader, directionsLink,
   wherePanel, wearPanel, moodGrid, boardButton,
 } from "./shared.js?v=1";
-import { applyStyle, inviteHero } from "./invite.js?v=1";
+import { applyLook, lookFor, inviteHero } from "./invite.js?v=2";
 
 const main = document.querySelector("main");
 
@@ -154,7 +154,7 @@ const pages = {
     const w = data.wedding();
     return `
       ${header(`Welcome, ${esc(firstName())}`)}
-      ${inviteHero({ names: couple(), date: w.date, venue: w.venue, photo: w.photo, style: w.inviteStyle })}
+      ${inviteHero({ names: couple(), date: w.date, venue: w.venue, photo: w.photo, look: lookFor(w.inviteStyle, w.inviteCustom) })}
 
       ${due ? `
         <section class="panel accent" aria-label="RSVP needed">
@@ -714,7 +714,7 @@ async function start() {
       <button class="button primary" onclick="location.reload()">Try again</button>${privacyLink}`;
     return;
   }
-  applyStyle(data.wedding().inviteStyle);
+  applyLook(lookFor(data.wedding().inviteStyle, data.wedding().inviteCustom));
   window.addEventListener("hashchange", render);
   render();
 }

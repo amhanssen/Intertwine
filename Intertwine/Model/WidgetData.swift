@@ -44,7 +44,7 @@ enum WidgetData {
                                           declined: counts.declined, waiting: counts.pending)
         }
         return WidgetSnapshot(
-            coupleNames: w.coupleNames, weddingDate: w.date, style: w.inviteStyle, isDemo: store.isDemo,
+            coupleNames: w.coupleNames, weddingDate: w.date, style: w.inviteStyle, look: w.inviteLook, isDemo: store.isDemo,
             hasPhoto: hasPhoto, photoX: w.photoPosition.x, photoY: w.photoPosition.y,
             nextEvent: next.map { .init(name: $0.name, start: $0.startDate, hasTime: $0.startTime != nil, venue: $0.venue) },
             rsvp: replies,

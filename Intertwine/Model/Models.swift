@@ -30,6 +30,12 @@ struct Wedding: Codable, Hashable {
     /// The invite template (`InviteStyle`) for guests' invite pages and the invite card.
     /// Nil in data saved before templates existed, which means Classic.
     var inviteStyle: String? = nil
+    /// The couple's own design when `inviteStyle` is "custom" (kept when they switch back to a
+    /// ready-made one, like the website). Can also be a design Amanda made for them.
+    var inviteCustom: InviteCustom? = nil
+
+    /// The look guests see: a ready-made design or their own.
+    var inviteLook: InviteLook { InviteLook(style: inviteStyle, custom: inviteCustom) }
 }
 
 /// Who set up the wedding (Figma: O3 · Create account).

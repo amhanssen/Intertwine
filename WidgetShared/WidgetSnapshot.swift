@@ -6,6 +6,8 @@ struct WidgetSnapshot: Codable, Equatable {
     var coupleNames: String
     var weddingDate: Date
     var style: String?
+    /// The invite design's colors, font and photo shape (nil from version 1.1 build 5, which only had `style`).
+    var look: InviteLook? = nil
     var isDemo: Bool
     /// Whether `photoURL` has the couple photo, and which part shows when cropped (percent).
     var hasPhoto: Bool = false

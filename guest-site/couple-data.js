@@ -257,6 +257,11 @@ export const data = {
     await this.load();
   },
 
+  /** Saves a request for a custom invite design, for Amanda to quote. */
+  async requestDesign({ details, inspiration, email }) {
+    await insert("design_requests", { wedding_id: state.wedding.id, details, inspiration, email });
+  },
+
   /** Adds or changes an event; returns its id. `mood` is the mood board when it changed:
    *  addresses of photos already saved, and newly picked files to upload. */
   async saveEvent(id, fields, photo, mood) {

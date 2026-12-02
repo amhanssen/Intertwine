@@ -82,7 +82,7 @@ struct GuestDetailView: View {
                 }
                 .buttonStyle(.secondary)
                 NavigationLink(value: HomePage.inviteDesign) {
-                    Text("A picture of your invite in your \(InviteStyle(store.wedding.inviteStyle).name) design, with \(firstName(guest))’s link. ")
+                    Text("A picture of your invite in your \(store.wedding.inviteLook.name) design, with \(firstName(guest))’s link. ")
                         + Text("Change design").underline()
                 }
                 .font(Typo.footnote)
@@ -98,7 +98,7 @@ struct GuestDetailView: View {
                 .buttonStyle(.tertiary)
         }
         .task(id: "\(guest.name)|\(store.wedding.hashValue)") {
-            card = InviteCardView.image(style: InviteStyle(store.wedding.inviteStyle), wedding: store.wedding,
+            card = InviteCardView.image(style: store.wedding.inviteLook, wedding: store.wedding,
                                         guestName: firstName(guest))
                 .map { InviteCardImage(image: $0, name: "Invite for \(guest.name).png") }
         }
