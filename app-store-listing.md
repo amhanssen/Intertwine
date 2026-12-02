@@ -135,10 +135,13 @@ The suggestions it was answered from:
 Notes for the reviewer (limit 4000):
 
 ```
+UNLISTED DISTRIBUTION
+This app is intended for unlisted distribution. It is for couples we share the link with directly, and their guests use our website. We are submitting an unlisted app request.
+
 Intertwine helps a couple plan their wedding. Couples use the iPhone app or the website, and guests use a website through a personal link.
 
 TO SIGN IN
-On the first screen, tap "I already have an account" and use the login above. The account has a sample wedding with a guest and a published event.
+On the first screen, tap "I already have an account" and use the login above. The account has a sample wedding with guests, events, RSVPs, a registry, to-dos and vendors.
 
 TO LOOK AROUND WITHOUT AN ACCOUNT
 On the first screen, tap "Try the demo", then "As the couple" or "As a guest (Rosa)". Nothing in the demo is sent online.
