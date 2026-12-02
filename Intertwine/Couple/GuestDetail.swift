@@ -10,6 +10,7 @@ struct GuestDetailView: View {
     @State private var loaded = false
     @State private var copied = false
     @State private var confirmingDelete = false
+    @State private var card: InviteCardImage?
 
     var body: some View {
         Group {
@@ -73,6 +74,21 @@ struct GuestDetailView: View {
                 Text("Send invite")
             }
             .buttonStyle(.primary)
+            if let card {
+                ShareLink(item: card,
+                          message: Text("Here’s your invite to \(store.wedding.coupleNames)’s wedding. RSVP and see every event here: \(link.absoluteString)"),
+                          preview: SharePreview("Invite for \(guest.name)", image: Image(uiImage: card.image))) {
+                    Label("Send invite card", systemImage: "sparkles")
+                }
+                .buttonStyle(.secondary)
+                NavigationLink(value: HomePage.inviteDesign) {
+                    Text("A picture of your invite in your \(InviteStyle(store.wedding.inviteStyle).name) design, with \(firstName(guest))’s link. ")
+                        + Text("Change design").underline()
+                }
+                .font(Typo.footnote)
+                .foregroundStyle(Palette.textSecondary)
+                .buttonStyle(.plain)
+            }
             Button(copied ? "Copied" : "Copy link") {
                 UIPasteboard.general.url = link
                 copied = true
@@ -80,6 +96,11 @@ struct GuestDetailView: View {
             .buttonStyle(.secondary)
             Link("See their invite", destination: link)
                 .buttonStyle(.tertiary)
+        }
+        .task(id: "\(guest.name)|\(store.wedding.hashValue)") {
+            card = InviteCardView.image(style: InviteStyle(store.wedding.inviteStyle), wedding: store.wedding,
+                                        guestName: firstName(guest))
+                .map { InviteCardImage(image: $0, name: "Invite for \(guest.name).png") }
         }
         .task(id: copied) {
             guard copied else { return }

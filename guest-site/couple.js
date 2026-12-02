@@ -10,6 +10,7 @@ import {
   photoParts, couplePhoto, eventPhoto, eventCard as sharedEventCard, nextEventCard, eventCover, eventHeader,
   wherePanel, wearPanel, boardButton,
 } from "./shared.js?v=1";
+import { STYLES, styleFor, inviteHero, drawCard, cardFile, shareCard } from "./invite.js?v=1";
 
 const main = document.querySelector("main");
 
@@ -848,6 +849,7 @@ const pages = {
         <h2 class="title3">More</h2>
         <div class="row-group">
           ${row({ href: "#/wedding", title: "Wedding details", subtitle: "Names, date, travel and your photo", iconPath: icons.rings })}
+          ${row({ href: "#/invite", title: "Invite design", subtitle: `${styleFor(state.wedding.invite_style).name} · the look of your invites and invite card`, iconPath: icons.sparkle })}
           ${row({ href: "#/questions", title: "Guest questions", subtitle: state.questions.length ? `${state.questions.length} asked · ${data.unanswered().length} to answer` : "Nothing asked yet", iconPath: icons.chat })}
         </div>
       </section>
@@ -1037,6 +1039,8 @@ const pages = {
           <button class="button primary" type="button" data-action="copy" data-link="${esc(link)}">${icon(icons.link, 20)}Copy link</button>
           <a class="button secondary" href="${esc(link)}" target="_blank" rel="noopener">See their invite</a>
         </div>
+        <button class="button secondary" type="button" data-action="share-card" data-id="${g.id}">${icon(icons.sparkle, 20)}Send invite card</button>
+        <p class="footnote secondary">A picture of your invite in your <a href="#/invite">${esc(styleFor(state.wedding.invite_style).name)} design</a>, with ${esc(g.name.split(" ")[0])}’s link.</p>
       </section>
       <section class="stack">
         <h2 class="title3">Replies</h2>
@@ -1198,6 +1202,37 @@ const pages = {
         </form>`).join("") : '<p class="panel subheadline secondary">No questions yet. Guests can ask you anything from their invite.</p>'}`;
   },
 
+  // Invite design: the look of guests' invite pages and of the invite card.
+  invite() {
+    const w = state.wedding;
+    const chosen = styleFor(w.invite_style).id;
+    const sample = { names: w.couple_names, date: w.date, venue: w.venue, photo: w.photo_url };
+    return `
+      ${back("#/home", "Home")}
+      ${header("Invite design", "Pick the look of your guests’ invite pages and of the invite card you send them.")}
+      <form class="stack-lg" id="invite-form">
+        <fieldset class="style-choices" style="border:0;padding:0;margin:0">
+          <legend class="visually-hidden">Design</legend>
+          ${STYLES.map((s) => `
+            <label class="style-choice">
+              <input type="radio" name="style" value="${s.id}" ${s.id === chosen ? "checked" : ""}>
+              <span class="preview" data-style="${s.id}">${inviteHero({ ...sample, style: s.id, small: true })}</span>
+              <span class="label stack tight">
+                <span class="headline">${s.name} <span class="chosen secondary">· chosen</span></span>
+                <span class="footnote secondary">${s.blurb}</span>
+              </span>
+            </label>`).join("")}
+        </fieldset>
+        <section class="stack">
+          <h2 class="title3">Your invite card</h2>
+          <p class="subheadline secondary">Send it with each guest’s link from their page in <a href="#/guests">Guests</a>. It shows their name, so it feels personal.</p>
+          <img class="card-preview" id="card-preview" alt="Preview of your invite card">
+        </section>
+        <button class="button primary" type="submit">Save design</button>
+        <p class="footnote tertiary center">More designs are coming.</p>
+      </form>`;
+  },
+
   // Wedding details and the couple photo.
   wedding() {
     const w = state.wedding;
@@ -1216,6 +1251,40 @@ const pages = {
       </form>`;
   },
 };
+
+/** One guest's invite card as a file. Made when their page opens, so Send is instant. */
+let readyCard = null;
+async function guestCard(g) {
+  const w = state.wedding;
+  const canvas = await drawCard({ style: w.invite_style, names: w.couple_names, date: w.date, venue: w.venue,
+    photo: w.photo_url, guest: g.name.split(" ")[0] });
+  return cardFile(canvas, `Invite for ${g.name}.png`.replace(/[\\/:*?"<>|]/g, ""));
+}
+/** What the card shows, so a card made before a change isn't sent. */
+function cardKey(g) {
+  const w = state.wedding;
+  return [g.id, g.name, w.invite_style, w.couple_names, w.date, w.venue, w.photo_url].join("|");
+}
+async function prepareCard(id) {
+  const g = data.guest(id);
+  if (!g || readyCard?.key === cardKey(g)) return;
+  readyCard = null;
+  try { const file = await guestCard(g); readyCard = { key: cardKey(g), file }; } catch { /* made on tap instead */ }
+}
+
+/** Draws the invite card preview on the Invite design page, in the picked style. */
+let previewRun = 0;
+async function previewCard(style) {
+  const img = main.querySelector("#card-preview");
+  if (!img) return;
+  const w = state.wedding;
+  const run = ++previewRun;
+  const first = state.guests[0]?.name.split(" ")[0] ?? "Rosa";
+  const canvas = await drawCard({ style: style ?? w.invite_style, names: w.couple_names, date: w.date, venue: w.venue,
+    photo: w.photo_url, guest: first });
+  if (run !== previewRun || !img.isConnected) return;
+  try { img.src = canvas.toDataURL("image/jpeg", 0.85); } catch { img.alt = "Couldn’t draw the preview."; }
+}
 
 /** Gifts guests gave, with thank-you checkboxes (shown on Home). */
 function thankYous() {
@@ -1283,7 +1352,7 @@ function notFound() {
 
 // ---------- Routing ----------
 
-const tabs = { home: "home", questions: "home", wedding: "home", events: "events", event: "events", edit: "events", live: "events",
+const tabs = { home: "home", questions: "home", wedding: "home", invite: "home", events: "events", event: "events", edit: "events", live: "events",
   guests: "guests", guest: "guests", registry: "registry", item: "registry", planning: "planning", vendor: "planning" };
 
 function route() {
@@ -1313,6 +1382,8 @@ function render({ keepScroll = false } = {}) {
   const heading = main.querySelector("h1");
   document.title = `${heading?.textContent.trim() || "Intertwine"} · Intertwine`;
   if (pendingNote) { note(pendingNote); pendingNote = null; }
+  if (signedIn && name === "invite") previewCard();
+  if (signedIn && name === "guest") prepareCard(param);
   if (keepScroll) return;
   window.scrollTo(0, 0);
   if (heading && location.hash) {
@@ -1420,6 +1491,13 @@ main.addEventListener("submit", async (e) => {
     }, photo?.size ? photo : null))) { render(); note("Saved. Guests see the changes on their invite."); }
   }
 
+  if (form.id === "invite-form") {
+    const style = fields.get("style");
+    if (await busy(form, "Saving…", () => data.saveWedding({ invite_style: style }))) {
+      render(); note(`Saved. Guests now see the ${styleFor(style).name} design.`);
+    }
+  }
+
   if (form.id === "event-form") {
     // Enter in a text box moves to the next step instead of saving.
     if (!e.submitter) { if (Number(form.dataset.current) <= 3) nextStep(form); return; }
@@ -1511,6 +1589,7 @@ main.addEventListener("submit", async (e) => {
 
 main.addEventListener("change", async (e) => {
   const target = e.target;
+  if (target.name === "style" && target.form?.id === "invite-form") previewCard(target.value);
   if (target.name === "kind") {
     const fund = target.value === "fund";
     main.querySelector("#price-label").textContent = fund ? "Goal ($)" : "Price ($)";
@@ -1671,6 +1750,22 @@ main.addEventListener("click", async (e) => {
   };
 
   switch (button.dataset.action) {
+    case "share-card": {
+      const g = data.guest(button.dataset.id);
+      if (!g) return;
+      await run(async () => {
+        const w = state.wedding;
+        const file = readyCard?.key === cardKey(g) ? readyCard.file : await guestCard(g);
+        const result = await shareCard(file, {
+          text: `Here’s your invite to ${w.couple_names}’s wedding. RSVP and see every event here:`,
+          link: inviteLink(g.invite_code),
+        });
+        button.disabled = false;
+        if (result === "downloaded-copied") note("Card saved to your downloads and the link copied. Attach the card and paste the link in your message.");
+        else if (result === "downloaded") note("Card saved to your downloads. Send it with the link above.");
+      });
+      break;
+    }
     case "mood-style": {
       // Swap in a ready-made board: earlier ready-made photos go, the couple's own stay.
       const form = button.form;

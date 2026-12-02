@@ -473,3 +473,60 @@ a.stat:hover { border-color: var(--border-default); }
 .done-tasks[open] summary { margin-bottom: var(--space-xs); }
 .contact-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: var(--space-sm); }
 @media (max-width: 480px) { #task-form .two-up { grid-template-columns: 1fr; } }
+
+/* ---------- Invite templates (invite.js) ----------
+   The couple's chosen look. Each one changes the colors and the heading font; the
+   page sets data-style on <html>, and the picker's previews set it on their own box. */
+
+[data-style="garden"] {
+  --bg-canvas: #F3F4EC; --bg-surface: #FDFDF9;
+  --bg-accent: #4D6B53; --bg-accent-pressed: #3A5240; --bg-accent-subtle: #DFE8DC;
+  --text-primary: #1F2B22; --text-secondary: #4D6B53; --text-tertiary: #6B6F67;
+  --border-subtle: #D3D8CB; --border-default: #7A8A7C; --border-focus: #4D6B53; --icon-inactive: #6B6F67;
+  --font-heading: "Alegreya", Georgia, serif;
+}
+[data-style="blush"] {
+  --bg-canvas: #FBF1EE; --bg-surface: #FFFCFB;
+  --bg-accent: #8E4A48; --bg-accent-pressed: #733937; --bg-accent-subtle: #F3DEDA;
+  --text-primary: #3A2524; --text-secondary: #8E4A48; --text-tertiary: #7A6866;
+  --border-subtle: #E5D2CD; --border-default: #A4807B; --border-focus: #8E4A48; --icon-inactive: #7A6866;
+  --font-heading: "Cormorant Garamond", Georgia, serif;
+}
+[data-style="blush"] .large-title, [data-style="blush"] .title1, [data-style="blush"] .invite-names { font-style: italic; font-weight: 600; }
+[data-style] { color: var(--text-primary); }
+
+.invite-hero {
+  background: var(--bg-surface); border: 1.5px solid var(--bg-accent); border-radius: var(--radius-sm);
+  padding: var(--space-xl) var(--space-lg); text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: var(--space-xs);
+  box-shadow: inset 0 0 0 6px var(--bg-surface), inset 0 0 0 7px var(--bg-accent);
+}
+[data-style="garden"].invite-hero { border-radius: var(--radius-xl); box-shadow: none; border-width: 2px; }
+[data-style="blush"].invite-hero { box-shadow: none; border-width: 1px; }
+.invite-photo { width: 100%; height: 220px; object-fit: cover; border-radius: var(--radius-md); margin-bottom: var(--space-sm); }
+[data-style="garden"] .invite-photo { width: min(70%, 300px); height: auto; aspect-ratio: 9 / 10; border-radius: 999px 999px var(--radius-sm) var(--radius-sm); }
+[data-style="blush"] .invite-photo { width: min(60%, 240px); height: auto; aspect-ratio: 1; border-radius: 50%; }
+.invite-mono { width: 160px; height: 100px; margin: var(--space-xs) 0 var(--space-sm); }
+.invite-kicker { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-secondary); }
+.invite-names { font-family: var(--font-heading); font-size: 40px; line-height: 1.1; font-weight: 700; font-variant-numeric: lining-nums; }
+.invite-when { font-size: 15px; color: var(--text-tertiary); }
+@media (min-width: 640px) { .invite-photo { height: 300px; } }
+
+/* The picker on the couple website */
+.style-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--space-md); }
+.style-choice { display: flex; flex-direction: column; gap: var(--space-xs); cursor: pointer; border-radius: var(--radius-lg); }
+.style-choice input { position: absolute; opacity: 0; pointer-events: none; }
+.style-choice .preview { border-radius: var(--radius-lg); padding: var(--space-sm); background: var(--bg-canvas); outline: 2px solid transparent; outline-offset: 2px; }
+.style-choice input:checked + .preview { outline-color: var(--border-focus); }
+.style-choice input:focus-visible + .preview { outline: 3px solid var(--border-focus); }
+.style-choice .chosen { display: none; }
+.style-choice input:checked ~ .label .chosen { display: inline; }
+.invite-hero.small { padding: var(--space-md) var(--space-sm); gap: var(--space-xxs); pointer-events: none; }
+.invite-hero.small .invite-photo { height: 90px; margin-bottom: var(--space-xxs); }
+[data-style="garden"] .invite-hero.small .invite-photo, [data-style="garden"].invite-hero.small .invite-photo { width: 56%; height: auto; }
+[data-style="blush"].invite-hero.small .invite-photo { width: 48%; height: auto; }
+.invite-hero.small .invite-mono { width: 90px; height: 56px; margin: 0; }
+.invite-hero.small .invite-kicker { font-size: 9px; }
+.invite-hero.small .invite-names { font-size: 22px; }
+.invite-hero.small .invite-when { font-size: 11px; }
+.card-preview { width: 100%; max-width: 360px; margin: 0 auto; border-radius: var(--radius-md); border: 1px solid var(--border-subtle); background: var(--bg-surface); aspect-ratio: 4 / 5; }

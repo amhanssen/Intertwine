@@ -70,6 +70,7 @@ final class AppStore {
         remindersTask = Task {
             try? await Task.sleep(for: .seconds(1))
             guard !Task.isCancelled else { return }
+            WidgetData.update(from: self)
             await Reminders.update(for: snapshot)
         }
     }
@@ -537,6 +538,14 @@ final class AppStore {
         coupleChange { $0.wedding = wedding }
     }
 
+    /// Picks the invite design guests see (website and invite card).
+    func setInviteStyle(_ style: InviteStyle) {
+        coupleChange { data in
+            data.wedding.inviteStyle = style.rawValue
+            data.changedInviteStyle = true
+        }
+    }
+
     func addGuests(named names: [String]) {
         let existing = Set(data.guests.map(\.name))
         let new = names
@@ -788,6 +797,7 @@ final class AppStore {
             downloaded.changedTaskIDs = nil
             downloaded.changedVendorIDs = nil
             downloaded.changedMoodIDs = nil
+            downloaded.changedInviteStyle = nil
             // Fetch photos picked on the other phone first, so they appear with the new data.
             await PhotoStore.download(([downloaded.wedding.remotePhotoURL] + downloaded.events.map(\.remotePhotoURL)).compactMap { $0 })
             downloaded.uploadedPhotos = Array(Set((snapshot.uploadedPhotos ?? []) + uploadedPhotos))

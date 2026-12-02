@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Pages the couple opens from Home (the website's "More" section).
 enum HomePage: Hashable {
-    case wedding, questions
+    case wedding, questions, inviteDesign
 }
 
 /// Opens one guest's page. Events use their bare UUID, so guests need a type of their own.
@@ -21,6 +21,7 @@ extension View {
                 switch page {
                 case .wedding: WeddingDetailsView()
                 case .questions: GuestQuestionsView()
+                case .inviteDesign: InviteDesignView()
                 }
             }
     }

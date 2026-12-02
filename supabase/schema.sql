@@ -97,6 +97,9 @@ alter table events add column if not exists mood_photos text[] not null default 
 -- A link to the couple's own Pinterest board (or any page of ideas) for that event.
 alter table events add column if not exists mood_link text not null default '';
 alter table registry_items add column if not exists note text not null default '';
+-- Invite template the couple picked (Dec 2026): classic, garden or blush. Guests' invite pages
+-- and the shareable invite card use it.
+alter table weddings add column if not exists invite_style text not null default 'classic';
 
 -- Who gave what: a guest's "I'll get this", or what they put toward a cash fund.
 create table if not exists registry_gifts (
@@ -285,7 +288,7 @@ begin
     'wedding', (select json_build_object(
         'coupleNames', w.couple_names, 'date', w.date, 'venue', w.venue,
         'hotelInfo', w.hotel_info, 'parkingInfo', w.parking_info,
-        'photo', w.photo_url, 'isDemo', w.is_demo)
+        'photo', w.photo_url, 'isDemo', w.is_demo, 'inviteStyle', w.invite_style)
       from weddings w where w.id = g.wedding_id),
     'guest', json_build_object('id', g.id, 'name', g.name, 'partySize', g.party_size),
     'events', coalesce((select json_agg(json_build_object(

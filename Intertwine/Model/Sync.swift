@@ -42,6 +42,10 @@ enum Sync {
         }
         // Mood boards, to-dos and vendors are often changed on the website, so only what
         // changed on this phone is sent.
+        if data.changedInviteStyle == true {
+            try await db.update("weddings", "id=eq.\(weddingID.uuidString.lowercased())",
+                                ["invite_style": InviteStyle(data.wedding.inviteStyle).rawValue])
+        }
         for id in data.changedMoodIDs ?? [] {
             guard let event = data.events.first(where: { $0.id == id }) else { continue }
             try await db.update("events", "id=eq.\(id.uuidString.lowercased())", MoodRow(event, wedding: weddingID))
@@ -190,6 +194,9 @@ private struct WeddingRow: Codable {
     var hotel_info: String
     var parking_info: String
     var photo_url: String?
+    /// Only read, never sent with the rest (see `AppData.changedInviteStyle`). Nil before the
+    /// database had designs.
+    var invite_style: String? = nil
 
     init(_ w: Wedding, id: UUID, owner: UUID) {
         self.id = id
@@ -226,6 +233,7 @@ private struct WeddingRow: Codable {
         w.venue = venue
         w.hotelInfo = hotel_info
         w.parkingInfo = parking_info
+        if let invite_style { w.inviteStyle = invite_style }
         let (address, position) = splitPhoto(photo_url)
         w.remotePhotoURL = remotePhoto(address, localFile: local.couplePhotoFileName, weddingID: weddingID)
         w.photoPosX = position.map { Double($0.x) }

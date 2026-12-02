@@ -27,6 +27,9 @@ struct Wedding: Codable, Hashable {
     var photoPosition: CGPoint { CGPoint(x: photoPosX ?? 50, y: photoPosY ?? 30) }
     /// Rough guest count from onboarding, for registry price suggestions.
     var expectedGuests: Int? = nil
+    /// The invite template (`InviteStyle`) for guests' invite pages and the invite card.
+    /// Nil in data saved before templates existed, which means Classic.
+    var inviteStyle: String? = nil
 }
 
 /// Who set up the wedding (Figma: O3 · Create account).
@@ -280,6 +283,9 @@ struct AppData: Codable {
     var deletedVendorIDs: [UUID]? = nil
     /// Events whose mood board changed on this phone.
     var changedMoodIDs: [UUID]? = nil
+    /// True when the invite design was picked on this phone and isn't in the database yet.
+    /// Sent on its own so the 1.0 app (which doesn't know about designs) never undoes it.
+    var changedInviteStyle: Bool? = nil
     /// The couple's rows as the phone and the database last agreed on them. Only rows that differ
     /// are uploaded, so old copies never undo website changes. Nil until the first sync.
     var synced: SyncedCopy? = nil

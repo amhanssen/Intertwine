@@ -169,3 +169,9 @@ App Store Connect shows the sizes it needs. The app is iPhone only, so only the 
 4. What to Wear (guest view): "Guests know what to wear"
 5. Registry: "Gifts and cash funds together"
 6. Planning: "To-dos and vendors, just for you two"
+
+## What's New in version 1.1 (draft, Dec 2, 2026)
+
+Widgets: see the countdown to your wedding, your next event, RSVPs and to-dos on your Home Screen and Lock Screen.
+Invite designs: pick Classic, Garden or Blush for your guests' invite pages, and send each guest a personal invite card with their link.
+

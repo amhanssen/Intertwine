@@ -6,9 +6,10 @@
 import { data } from "./data.js";
 import {
   toDate, dayShort, dayLong, timeRange, when, money, esc, icon, icons, header, back, row, giftRow,
-  couplePhoto, eventCard as sharedEventCard, nextEventCard, eventCover, eventHeader, directionsLink,
+  eventCard as sharedEventCard, nextEventCard, eventCover, eventHeader, directionsLink,
   wherePanel, wearPanel, moodGrid, boardButton,
 } from "./shared.js?v=1";
+import { applyStyle, inviteHero } from "./invite.js?v=1";
 
 const main = document.querySelector("main");
 
@@ -152,8 +153,8 @@ const pages = {
     const many = rsvpEvents().length > 1;
     const w = data.wedding();
     return `
-      ${header(`Welcome, ${esc(firstName())}`, "", { eyebrow: `${dayLong(w.date)} · ${esc(couple())}` })}
-      ${couplePhoto(w.photo, couple())}
+      ${header(`Welcome, ${esc(firstName())}`)}
+      ${inviteHero({ names: couple(), date: w.date, venue: w.venue, photo: w.photo, style: w.inviteStyle })}
 
       ${due ? `
         <section class="panel accent" aria-label="RSVP needed">
@@ -713,6 +714,7 @@ async function start() {
       <button class="button primary" onclick="location.reload()">Try again</button>${privacyLink}`;
     return;
   }
+  applyStyle(data.wedding().inviteStyle);
   window.addEventListener("hashchange", render);
   render();
 }

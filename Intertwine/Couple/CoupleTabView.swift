@@ -224,6 +224,12 @@ struct CoupleHomeView: View {
                     ListRow(title: "Wedding details", subtitle: "Names, date, travel and your photo", systemImage: "heart")
                 }
                 RowDivider()
+                NavigationLink(value: HomePage.inviteDesign) {
+                    ListRow(title: "Invite design",
+                            subtitle: "\(InviteStyle(store.wedding.inviteStyle).name) · the look of your invites and invite card",
+                            systemImage: "sparkles")
+                }
+                RowDivider()
                 NavigationLink(value: HomePage.questions) {
                     ListRow(title: "Guest questions",
                             subtitle: asked == 0 ? "Nothing asked yet" : "\(asked) asked · \(store.unansweredQuestions.count) to answer",
