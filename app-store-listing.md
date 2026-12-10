@@ -11,8 +11,10 @@ Intertwine Weddings
 ## Subtitle (limit 30)
 
 ```
-One wedding in one place
+RSVPs, guest list & invites
 ```
+
+Chosen by Amanda Dec 10, 2026 (27 characters). Version 1.0 went live with no subtitle, so the App Store showed "Lifestyle" there. The subtitle can only change with a new version, so it goes in with 1.1.
 
 ## Promotional text (limit 170)
 
@@ -49,6 +51,16 @@ PLANNING
 • Save your vendors and how to reach them
 • Only the two of you see your to-dos and vendors
 
+INVITE DESIGNS
+• Pick a ready-made design: Classic, Garden or Blush
+• Or make your own with your colors, font and photo shape
+• Your guests’ invite pages take the look
+• Send each guest a personal invite card with their link
+
+WIDGETS
+• See the countdown to your wedding on your Home Screen and Lock Screen
+• Larger widgets show your next event, RSVPs and to-dos
+
 REMINDERS
 • Get a reminder the day before RSVPs are due and two hours before each event
 
@@ -60,8 +72,10 @@ Want to look around first? Try the demo with Mia & Ryan’s sample wedding. You 
 ## Keywords (limit 100)
 
 ```
-rsvp,guest list,planner,wedding website,registry,invite,bride,groom,schedule,checklist,vendors
+planner,website,registry,bride,groom,checklist,vendors,countdown,widget,dress code,engagement
 ```
+
+Updated for 1.1 (93 characters). Apple already searches the words in the name and subtitle, so "wedding", "rsvp", "guest list" and "invite" were taken out to make room for new ones. Separate with commas only, no spaces after them.
 
 ## Links
 
@@ -88,8 +102,8 @@ https://amandahanssen.com/Intertwine/couple.html
 - **Primary category:** Lifestyle
 - **Secondary category:** Productivity
 - **Copyright:** 2026 Amanda Hanssen
-- **Version:** 1.0
-- **What's New:** not needed for the first version
+- **Version:** 1.0 (live Dec 2, 2026); 1.1 next, with build 5
+- **What's New:** for 1.1, see the bottom of this file
 - **Price:** Free (your choice)
 
 ## App privacy answers
@@ -175,3 +189,15 @@ App Store Connect shows the sizes it needs. The app is iPhone only, so only the 
 Widgets: see the countdown to your wedding, your next event, RSVPs and to-dos on your Home Screen and Lock Screen.
 Invite designs: pick Classic, Garden or Blush, or make your own with your colors, font and photo shape. Your guests' invite pages take the look, and you can send each guest a personal invite card with their link.
 
+## Sending in version 1.1 (steps)
+
+Build 1.1 (5) is already uploaded and works on Amanda's iPhone, so nothing needs to be built.
+
+1. https://appstoreconnect.apple.com → **Apps** → **Intertwine Weddings**.
+2. In the left sidebar, click the **+** next to **iOS App** and type `1.1`.
+3. In the left sidebar under **General**, click **App Information** → **Subtitle**: paste the subtitle above → **Save** (top right).
+4. Go back to **1.1** in the sidebar. Paste **What's New** (just above), the new **Description** and the new **Keywords**. Everything else is copied over from 1.0.
+5. Under **Build**, click **Add Build** and pick **5**.
+6. Under **Version Release**, choose **Manually release this version** again.
+7. Click **Save**, then **Add for Review**, then **Submit for Review**. (Ask first if Claude is helping.)
+8. When Apple approves it, click **Release**. The subtitle shows up then.
