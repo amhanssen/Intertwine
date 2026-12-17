@@ -454,9 +454,9 @@ begin
 
   insert into events (wedding_id, type, name, welcome_message, day, start_time, end_time, venue, directions,
                       dress_code, dress_guidance, rsvp_required, rsvp_deadline, status, photo_url)
-  values (w, 'Engagement Party', 'Engagement Party', 'Come celebrate with us!', '2026-11-14', '19:00', '22:00',
+  values (w, 'Engagement Party', 'Engagement Party', 'Come celebrate with us!', '2027-03-13', '19:00', '22:00',
           'Harbor View Terrace', 'Take the elevator to the rooftop.', 'Smart casual',
-          'Whatever makes you feel good — it’s a party.', true, '2026-11-01', 'published', 'images/EventEngagementParty.jpg')
+          'Whatever makes you feel good — it’s a party.', true, '2027-02-27', 'published', 'images/EventEngagementParty.jpg')
   returning id into engagement;
 
   insert into events (wedding_id, type, name, welcome_message, day, start_time, end_time, venue, directions,
